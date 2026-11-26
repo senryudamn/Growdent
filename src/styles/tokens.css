@@ -1,0 +1,120 @@
+:root {
+  /* Permukaan & Tinta */
+  --bg-canvas: #f7f8f5;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eff2ec;
+  --border-ledger: #d8ddd4;
+  --border-strong: #b6c0b2;
+
+  --ink-primary: #14211d;
+  --ink-secondary: #475852;
+  --ink-muted: #5d6e67;
+
+  /* Primer: Deep Academic Forest */
+  --forest-700: #1b4d3e;
+  --forest-800: #13382d;
+  --forest-100: #e6f0ec;
+  --forest-border: #a9c7bc;
+
+  /* Aksen Tunggal: Drafting Ochre (Critical Path, Belmawa Tier 1, Escalation Gate) */
+  --ochre-600: #c86d1f;
+  --ochre-ink: #8c470e;
+  --ochre-100: #fdf3e7;
+  --ochre-border: #ebc8a4;
+
+  /* Status Semantik Terukur */
+  --danger-ink: #991b1b;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+
+  /* Tipografi */
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.55;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    caret-color: var(--forest-700);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+    color: var(--ink-primary);
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    background-color: var(--forest-100);
+    color: var(--forest-800);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--forest-700);
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Permukaan panel tunggal (satu sinyal elevasi: border tegas, tanpa drop shadow kabur) */
+.ledger-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-ledger);
+  border-radius: 10px;
+}
+
+.ledger-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(27, 77, 62, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(27, 77, 62, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

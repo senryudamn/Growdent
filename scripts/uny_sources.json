@@ -1,0 +1,41 @@
+{
+  "hub_urls": [
+    "https://akademik.uny.ac.id/id/pembelajaran-dan-kurikulum",
+    "https://akademik.uny.ac.id/id/peraturan"
+  ],
+  "allowed_hosts": [
+    "akademik.uny.ac.id"
+  ],
+  "max_subpages": 25,
+  "include_keywords": [
+    "peraturan akademik",
+    "pedoman akademik",
+    "peraturan rektor",
+    "kurikulum",
+    "mbkm",
+    "merdeka belajar",
+    "konversi",
+    "rekognisi",
+    "sks",
+    "krs",
+    "perwalian",
+    "perkuliahan",
+    "kalender akademik",
+    "integritas akademik",
+    "tugas akhir",
+    "pkm",
+    "mekatronika"
+  ],
+  "exclude_keywords": [
+    "struktur-organisasi",
+    "kerja-sama",
+    "pelatihan-teknologi",
+    "wisuda",
+    "ukt",
+    "beasiswa",
+    "arsip 2018",
+    "arsip 2019",
+    "formulir kosong"
+  ],
+  "extra_direct_pdf_urls": []
+}

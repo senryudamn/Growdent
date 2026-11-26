@@ -1,0 +1,43 @@
+name: Growdent UNY PDF Cloud Ingestion
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview daftar PDF UNY yang lolos filter tanpa menulis ke Supabase"
+        required: true
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install lightweight dependencies
+        run: pip install requests beautifulsoup4 pypdf pytest
+
+      - name: Run unit test filter & chunker
+        run: pytest scripts/test_ingest_logic.py -v
+
+      - name: Run Cloud PDF Ingestion (Zero Local Download)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            python scripts/ingest_uny_docs.py --dry-run
+          else
+            python scripts/ingest_uny_docs.py
+          fi
