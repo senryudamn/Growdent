@@ -22,32 +22,61 @@ export function deriveBaselineLevel(school: SchoolBackground): BaselineLevel {
   return 2
 }
 
-export function getBaselineDescription(level: BaselineLevel): {
+export function isEngineeringOrLabMajor(studyProgram = ''): boolean {
+  const normalized = studyProgram.toLowerCase()
+  return [
+    'teknik',
+    'mekatronika',
+    'elektro',
+    'mesin',
+    'informatika',
+    'komputer',
+    'sipil',
+    'otomotif',
+    'fisika',
+    'kimia',
+    'biologi',
+    'robotika',
+  ].some((kw) => normalized.includes(kw))
+}
+
+export function getBaselineDescription(
+  level: BaselineLevel,
+  studyProgram = '',
+): {
   label: string
   focus: string
   bridgingNote: string
 } {
+  const isTech = isEngineeringOrLabMajor(studyProgram)
+
   if (level === 0) {
     return {
       label: 'Level 0 (SMA Non-IPA)',
-      focus: 'Penguatan Sains Dasar, Matematika Teknik & Pengenalan Instrumen',
-      bridgingNote:
-        'Modul bridging awal diprioritaskan pada kalkulus dasar, fisika listrik, dan pengenalan alat ukur laboratorium sebelum masuk praktikum inti.',
+      focus: isTech
+        ? 'Penguatan Sains Dasar, Matematika Teknik & Pengenalan Instrumen'
+        : 'Penguatan Literasi Kuantitatif, Analisis Data & Metodologi Riset',
+      bridgingNote: isTech
+        ? 'Modul bridging awal diprioritaskan pada kalkulus dasar, fisika listrik, dan pengenalan instrumen laboratorium sebelum masuk praktikum inti.'
+        : 'Fondasi sosial-humaniora sudah terbentuk. Modul bridging diprioritaskan pada literasi data, statistik terapan, dan pemodelan masalah untuk lomba lintas jurusan.',
     }
   }
   if (level === 1) {
     return {
       label: 'Level 1 (SMA IPA)',
-      focus: 'Bridging Praktikum Dasar, Alat Ukur & Perakitan Komponen Fisik',
-      bridgingNote:
-        'Fondasi teori sains sudah terbentuk. Sistem memprioritaskan jam terbang multimeter, osiloskop, penyolderan PCB, dan pemrograman mikrokontroler.',
+      focus: isTech
+        ? 'Bridging Praktikum Dasar, Alat Ukur & Perakitan Komponen Fisik'
+        : 'Bridging Praktik Lapangan, Studi Kasus Terapan & Portofolio Proyek',
+      bridgingNote: isTech
+        ? 'Fondasi teori sains sudah terbentuk. Sistem memprioritaskan jam terbang praktikum bengkel, alat ukur laboratorium, desain purwarupa, dan pemrograman dasar.'
+        : 'Fondasi penalaran analitis sudah terbentuk. Sistem memprioritaskan proyek terapan, riset pengguna, dan kolaborasi lintas fakultas.',
     }
   }
   return {
-    label: 'Level 2 (SMK Teknik)',
+    label: 'Level 2 (SMK / Vokasi)',
     focus: 'Kerangka Teori Akademik, Pemodelan Matematis & Penulisan Ilmiah',
     bridgingNote:
-      'Bekal praktikum lapangan sudah kuat. Sistem memfokuskan bridging pada analisis matematis, pemodelan kontrol, dan penulisan proposal ilmiah.',
+      'Bekal praktikum lapangan sudah kuat. Sistem memfokuskan bridging pada kerangka teori akademik, analisis terstruktur, dan penulisan proposal ilmiah.',
   }
 }
 

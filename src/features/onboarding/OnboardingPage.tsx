@@ -38,7 +38,7 @@ export function OnboardingPage() {
   const [formError, setFormError] = useState<string | null>(null)
 
   const baselineLevel = deriveBaselineLevel(schoolBackground)
-  const baselineInfo = getBaselineDescription(baselineLevel)
+  const baselineInfo = getBaselineDescription(baselineLevel, studyProgram)
   const previewVector = calibrateInitialStateVector({
     active_semester: activeSemester,
     school_background: schoolBackground,

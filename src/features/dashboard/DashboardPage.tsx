@@ -5,6 +5,7 @@ import {
   formatLearningStyle,
   formatReadinessLabel,
   getBaselineDescription,
+  isEngineeringOrLabMajor,
 } from '../../lib/algorithms/profile'
 
 function StateRadarSvg({
@@ -18,9 +19,9 @@ function StateRadarSvg({
   cComp: number
   cCollab: number
 }) {
-  const cx = 130
-  const cy = 120
-  const maxR = 84
+  const cx = 185
+  const cy = 125
+  const maxR = 76
 
   const pTop = `${cx},${cy - (cAcad / 100) * maxR}`
   const pRight = `${cx + (cPrac / 100) * maxR},${cy}`
@@ -29,8 +30,8 @@ function StateRadarSvg({
 
   return (
     <svg
-      viewBox="0 0 260 240"
-      className="mx-auto h-56 w-full max-w-[260px]"
+      viewBox="0 0 370 250"
+      className="mx-auto h-56 w-full max-w-[370px]"
       role="img"
       aria-label={`Diagram 4 sumbu vektor kompetensi St: C-acad ${cAcad}, C-prac ${cPrac}, C-comp ${cComp}, C-collab ${cCollab}`}
     >
@@ -53,16 +54,36 @@ function StateRadarSvg({
         strokeWidth="2"
       />
 
-      <text x={cx} y={22} textAnchor="middle" className="fill-[#14211d] font-mono text-[11px] font-semibold">
+      <text
+        x={cx}
+        y={cy - maxR - 14}
+        textAnchor="middle"
+        className="fill-[#14211d] font-mono text-[11px] font-semibold"
+      >
         C-acad ({cAcad})
       </text>
-      <text x={248} y={cy + 4} textAnchor="end" className="fill-[#14211d] font-mono text-[11px] font-semibold">
+      <text
+        x={cx + maxR + 12}
+        y={cy + 4}
+        textAnchor="start"
+        className="fill-[#14211d] font-mono text-[11px] font-semibold"
+      >
         C-prac ({cPrac})
       </text>
-      <text x={cx} y={226} textAnchor="middle" className="fill-[#14211d] font-mono text-[11px] font-semibold">
+      <text
+        x={cx}
+        y={cy + maxR + 22}
+        textAnchor="middle"
+        className="fill-[#14211d] font-mono text-[11px] font-semibold"
+      >
         C-comp ({cComp})
       </text>
-      <text x={12} y={cy + 4} textAnchor="start" className="fill-[#14211d] font-mono text-[11px] font-semibold">
+      <text
+        x={cx - maxR - 12}
+        y={cy + 4}
+        textAnchor="end"
+        className="fill-[#14211d] font-mono text-[11px] font-semibold"
+      >
         C-collab ({cCollab})
       </text>
     </svg>
@@ -74,7 +95,8 @@ export function DashboardPage() {
   if (!profile) return null
 
   const { state_vector_st: st } = profile
-  const baseline = getBaselineDescription(profile.baseline_level)
+  const baseline = getBaselineDescription(profile.baseline_level, profile.study_program)
+  const isTechMajor = isEngineeringOrLabMajor(profile.study_program)
 
   const quickModules = [
     {
@@ -87,7 +109,9 @@ export function DashboardPage() {
     {
       to: '/app/roadmap',
       title: 'Hidden Curriculum Roadmap',
-      desc: 'Tutup celah sensor, PLC, dan praktikum lapangan lewat misi belajar mikro.',
+      desc: isTechMajor
+        ? 'Tutup celah sensor, PLC, dan praktikum lapangan lewat misi belajar mikro.'
+        : 'Tutup celah materi kelas terhadap kebutuhan industri dan lomba lewat misi belajar mikro.',
       icon: BookOpen,
       tag: 'Modul 3',
     },
@@ -169,11 +193,14 @@ export function DashboardPage() {
           <div className="mt-5 grid grid-cols-2 gap-3 border-t border-[var(--border-ledger)] pt-4 sm:grid-cols-4">
             {[
               { k: 'C-acad', v: st.c_acad, d: 'Akademik' },
-              { k: 'C-prac', v: st.c_prac, d: 'Praktikum' },
+              { k: 'C-prac', v: st.c_prac, d: isTechMajor ? 'Praktikum' : 'Praktik' },
               { k: 'C-comp', v: st.c_comp, d: 'Lomba/Riset' },
               { k: 'C-collab', v: st.c_collab, d: 'Linjur' },
             ].map((item) => (
-              <div key={item.k} className="rounded-lg border border-[var(--border-ledger)] bg-[var(--bg-canvas)] p-3">
+              <div
+                key={item.k}
+                className="rounded-lg border border-[var(--border-ledger)] bg-[var(--bg-canvas)] p-3"
+              >
                 <p className="font-mono-data text-xs text-[var(--ink-muted)]">{item.k}</p>
                 <p className="mt-1 font-mono-data text-xl font-bold text-[var(--forest-700)]">
                   {item.v}

@@ -3,6 +3,8 @@ import {
   calibrateInitialStateVector,
   deriveBaselineLevel,
   deriveReadinessStage,
+  getBaselineDescription,
+  isEngineeringOrLabMajor,
 } from './profile'
 
 describe('Modul 1: Baseline Leveling & Kalibrasi Vektor St', () => {
@@ -10,6 +12,26 @@ describe('Modul 1: Baseline Leveling & Kalibrasi Vektor St', () => {
     expect(deriveBaselineLevel('SMA_NON_IPA')).toBe(0)
     expect(deriveBaselineLevel('SMA_IPA')).toBe(1)
     expect(deriveBaselineLevel('SMK_TEKNIK')).toBe(2)
+  })
+
+  it('membedakan program studi rumpun teknik/lab dan non-teknik secara tepat', () => {
+    expect(isEngineeringOrLabMajor('S1 Pendidikan Teknik Mekatronika')).toBe(true)
+    expect(isEngineeringOrLabMajor('S1 Biologi')).toBe(true)
+    expect(isEngineeringOrLabMajor('S1 Manajemen')).toBe(false)
+    expect(isEngineeringOrLabMajor('S1 Desain Komunikasi Visual')).toBe(false)
+  })
+
+  it('menyesuaikan catatan bridging lintas jurusan agar prodi non-teknik tidak mendapat istilah lab elektronika', () => {
+    const techLevel1 = getBaselineDescription(1, 'S1 Pendidikan Teknik Mekatronika')
+    const nonTechLevel1 = getBaselineDescription(1, 'S1 Manajemen')
+    const nonTechLevel0 = getBaselineDescription(0, 'S1 Ilmu Komunikasi')
+
+    expect(techLevel1.bridgingNote.toLowerCase()).toContain('praktikum bengkel')
+    expect(nonTechLevel1.bridgingNote.toLowerCase()).toContain('proyek terapan')
+    expect(nonTechLevel1.bridgingNote.toLowerCase()).not.toContain('osiloskop')
+    expect(nonTechLevel1.bridgingNote.toLowerCase()).not.toContain('pcb')
+    expect(nonTechLevel1.bridgingNote.toLowerCase()).not.toContain('bengkel')
+    expect(nonTechLevel0.focus.toLowerCase()).toContain('literasi kuantitatif')
   })
 
   it('memberi skor awal C-prac lebih tinggi pada lulusan SMK Teknik dibanding SMA IPA di semester 1', () => {
