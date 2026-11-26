@@ -25,7 +25,9 @@ REQUEST_TIMEOUT = 45
 CHUNK_MAX_CHARS = 1100
 CHUNK_OVERLAP = 150
 EMBEDDING_DIM = 768
-EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
+EMBED_BATCH_SIZE = 20
+MAX_RETRIES = 5
+EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001").strip()
 USER_AGENT = "Mozilla/5.0 (compatible; Growdent-Academic-Indexer/1.0; STACK-2026)"
 
 
@@ -378,15 +380,36 @@ def extract_chunks_from_html_page(doc: SourceDocument) -> list[dict]:
 
 
 def build_supabase_headers(service_role_key: str) -> dict[str, str]:
+    clean_key = service_role_key.strip()
     headers = {
-        "apikey": service_role_key,
+        "apikey": clean_key,
         "Content-Type": "application/json",
         "Prefer": "return=minimal",
     }
     # Kunci format JWT lama (eyJ...) membutuhkan Authorization Bearer; kunci baru sb_secret_ cukup via apikey
-    if service_role_key.startswith("eyJ"):
-        headers["Authorization"] = f"Bearer {service_role_key}"
+    if clean_key.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {clean_key}"
     return headers
+
+
+def post_gemini_with_retry(endpoint: str, payload: dict, gemini_api_key: str) -> dict:
+    headers = {
+        "x-goog-api-key": gemini_api_key.strip(),
+        "Content-Type": "application/json",
+    }
+    last_error = ""
+    for attempt in range(1, MAX_RETRIES + 1):
+        resp = requests.post(endpoint, headers=headers, json=payload, timeout=REQUEST_TIMEOUT)
+        if resp.ok:
+            return resp.json()
+        last_error = f"HTTP {resp.status_code}: {resp.text[:300]}"
+        if resp.status_code in (429, 500, 503) and attempt < MAX_RETRIES:
+            wait_sec = 20 * attempt
+            print(f"[RETRY] Gemini {resp.status_code}, menunggu {wait_sec}s (percobaan {attempt}/{MAX_RETRIES})...")
+            time.sleep(wait_sec)
+            continue
+        break
+    raise RuntimeError(f"Gemini Embedding gagal: {last_error}")
 
 
 def embed_text_768(text: str, gemini_api_key: str) -> list[float]:
@@ -397,20 +420,40 @@ def embed_text_768(text: str, gemini_api_key: str) -> list[float]:
         "taskType": "RETRIEVAL_DOCUMENT",
         "outputDimensionality": EMBEDDING_DIM,
     }
-    resp = requests.post(
-        endpoint,
-        params={"key": gemini_api_key},
-        json=payload,
-        timeout=REQUEST_TIMEOUT,
-    )
-    if resp.status_code == 429:
-        time.sleep(5)
-        resp = requests.post(endpoint, params={"key": gemini_api_key}, json=payload, timeout=REQUEST_TIMEOUT)
-    resp.raise_for_status()
-    values = resp.json()["embedding"]["values"]
+    data = post_gemini_with_retry(endpoint, payload, gemini_api_key)
+    values = data["embedding"]["values"]
     if len(values) != EMBEDDING_DIM:
         raise ValueError(f"Expected {EMBEDDING_DIM} dims, got {len(values)}")
     return values
+
+
+def batch_embed_texts_768(texts: list[str], gemini_api_key: str) -> list[list[float]]:
+    """Embedding massal 20 teks per request agar cepat dan hemat RPM; fallback ke single bila perlu."""
+    endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{EMBEDDING_MODEL}:batchEmbedContents"
+    payload = {
+        "requests": [
+            {
+                "model": f"models/{EMBEDDING_MODEL}",
+                "content": {"parts": [{"text": text}]},
+                "taskType": "RETRIEVAL_DOCUMENT",
+                "outputDimensionality": EMBEDDING_DIM,
+            }
+            for text in texts
+        ]
+    }
+    try:
+        data = post_gemini_with_retry(endpoint, payload, gemini_api_key)
+        vectors = [item["values"] for item in data["embeddings"]]
+        if len(vectors) != len(texts) or any(len(v) != EMBEDDING_DIM for v in vectors):
+            raise ValueError("Jumlah atau dimensi vektor batch tidak sesuai.")
+        return vectors
+    except Exception as exc:
+        print(f"[FALLBACK] batchEmbedContents gagal ({exc}), beralih ke embed satu per satu...")
+        result: list[list[float]] = []
+        for text in texts:
+            result.append(embed_text_768(text, gemini_api_key))
+            time.sleep(0.2)
+        return result
 
 
 def upsert_document_chunks(
@@ -420,16 +463,18 @@ def upsert_document_chunks(
     service_role_key: str,
 ) -> None:
     headers = build_supabase_headers(service_role_key)
-    base = f"{supabase_url.rstrip('/')}/rest/v1/academic_docs_chunks"
+    base = f"{supabase_url.strip().rstrip('/')}/rest/v1/academic_docs_chunks"
 
     del_resp = requests.delete(base, headers=headers, params={"source_url": f"eq.{source_url}"}, timeout=REQUEST_TIMEOUT)
-    del_resp.raise_for_status()
+    if not del_resp.ok:
+        raise RuntimeError(f"Supabase DELETE gagal ({del_resp.status_code}): {del_resp.text[:300]}")
 
     batch_size = 25
     for i in range(0, len(rows), batch_size):
         batch = rows[i : i + batch_size]
         ins_resp = requests.post(base, headers=headers, json=batch, timeout=REQUEST_TIMEOUT)
-        ins_resp.raise_for_status()
+        if not ins_resp.ok:
+            raise RuntimeError(f"Supabase INSERT gagal ({ins_resp.status_code}): {ins_resp.text[:300]}")
 
 
 def run_pipeline(config_path: Path, dry_run: bool = False) -> None:
@@ -443,9 +488,9 @@ def run_pipeline(config_path: Path, dry_run: bool = False) -> None:
         print("\nDRY RUN selesai. Tidak ada file PDF yang diunduh dan tidak ada penulisan ke Supabase.")
         return
 
-    gemini_key = os.environ["GEMINI_API_KEY"]
-    supabase_url = os.environ["SUPABASE_URL"]
-    service_key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+    gemini_key = os.environ["GEMINI_API_KEY"].strip()
+    supabase_url = os.environ["SUPABASE_URL"].strip()
+    service_key = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
 
     total_chunks = 0
     for doc in docs:
@@ -456,22 +501,29 @@ def run_pipeline(config_path: Path, dry_run: bool = False) -> None:
             else:
                 chunks = extract_chunks_from_remote_pdf(doc)
         except Exception as exc:
-            print(f"[ERROR] Gagal memproses {doc.url}: {exc}")
+            print(f"[ERROR] Gagal mengekstrak {doc.url}: {exc}")
             continue
 
         if not chunks:
             continue
 
-        for row in chunks:
-            row["embedding"] = embed_text_768(
-                f"{row['doc_title']} (Halaman {row['page_number']}): {row['content']}",
-                gemini_key,
-            )
-            time.sleep(0.15)
+        try:
+            for i in range(0, len(chunks), EMBED_BATCH_SIZE):
+                batch_rows = chunks[i : i + EMBED_BATCH_SIZE]
+                texts = [
+                    f"{row['doc_title']} (Halaman {row['page_number']}): {row['content']}"
+                    for row in batch_rows
+                ]
+                vectors = batch_embed_texts_768(texts, gemini_key)
+                for row, vec in zip(batch_rows, vectors):
+                    row["embedding"] = vec
+                time.sleep(2.5)
 
-        upsert_document_chunks(doc.url, chunks, supabase_url, service_key)
-        total_chunks += len(chunks)
-        print(f"[OK] Tersimpan {len(chunks)} chunks bersitasi halaman ke Supabase.")
+            upsert_document_chunks(doc.url, chunks, supabase_url, service_key)
+            total_chunks += len(chunks)
+            print(f"[OK] Tersimpan {len(chunks)} chunks bersitasi halaman ke Supabase.")
+        except Exception as exc:
+            print(f"[ERROR] Gagal embedding/simpan untuk {doc.title}: {exc}")
 
     print(f"\nSelesai. Total chunks terindeks: {total_chunks}")
 

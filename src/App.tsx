@@ -1,122 +1,117 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { ProfileProvider } from './lib/profileContext'
+import { WorkspaceLayout } from './components/layout/WorkspaceLayout'
+import { LandingPage } from './features/landing/LandingPage'
+import { OnboardingPage } from './features/onboarding/OnboardingPage'
+import { DashboardPage } from './features/dashboard/DashboardPage'
 
-function App() {
-  const [count, setCount] = useState(0)
-
+function StagePlaceholder({
+  stage,
+  title,
+  description,
+}: {
+  stage: string
+  title: string
+  description: string
+}) {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+    <div className="ledger-panel p-6 sm:p-8">
+      <p className="font-mono-data text-xs font-semibold text-[var(--ochre-ink)]">
+        SIAP DIIMPLEMENTASIKAN PADA {stage}
+      </p>
+      <h1 className="mt-2 text-2xl font-bold text-[var(--ink-primary)]">{title}</h1>
+      <p className="mt-2 max-w-2xl text-sm text-[var(--ink-secondary)]">{description}</p>
+      <div className="mt-5">
+        <Link
+          to="/app"
+          className="inline-flex min-h-[44px] items-center rounded-lg border border-[var(--border-strong)] bg-white px-4 text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
         >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          Kembali ke Ikhtisar Vektor St
+        </Link>
+      </div>
+    </div>
   )
 }
 
-export default App
+export default function App() {
+  return (
+    <ProfileProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/onboarding" element={<OnboardingPage />} />
+          <Route
+            path="/metodologi"
+            element={
+              <div className="min-h-dvh bg-[var(--bg-canvas)] p-6">
+                <div className="mx-auto max-w-4xl">
+                  <StagePlaceholder
+                    stage="TAHAP 6"
+                    title="Metodologi Algoritma, Sumber PDF UNY & Hasil Validasi"
+                    description="Halaman transparansi rumus DAG O(V+E), Weighted Cosine Similarity, M_score 3 klasemen, Hybrid RAG pgvector + BM25, dan hasil uji empiris mahasiswa UNY."
+                  />
+                </div>
+              </div>
+            }
+          />
+
+          <Route path="/app" element={<WorkspaceLayout />}>
+            <Route index element={<DashboardPage />} />
+            <Route
+              path="krs"
+              element={
+                <StagePlaceholder
+                  stage="TAHAP 3"
+                  title="Modul 2: Smart KRS Advisor & DAG Visualizer"
+                  description="Mesin DAG O(V+E) dengan data kurikulum riil Pendidikan Teknik Mekatronika UNY, deteksi prasyarat keras/lunak, peringatan beban praktikum, dan ekspor Google Calendar."
+                />
+              }
+            />
+            <Route
+              path="roadmap"
+              element={
+                <StagePlaceholder
+                  stage="TAHAP 5"
+                  title="Modul 3: Hidden Curriculum & Proof-of-Growth Roadmap"
+                  description="Reverse-Growth Pathfinding berbasis senior, kurasi video YouTube API v3, modul PDF, dan unggahan bukti capaian untuk menaikkan vektor St."
+                />
+              }
+            />
+            <Route
+              path="lomba"
+              element={
+                <StagePlaceholder
+                  stage="TAHAP 5"
+                  title="Modul 4: Radar Lomba 3 Klasemen & Linjur Matchmaker"
+                  description="Katalog kompetisi Belmawa (1.3x), Internasional (1.2x), Nasional (1.0x), perhitungan M_score, filter syarat keras, dan sync Google Calendar."
+                />
+              }
+            />
+            <Route
+              path="tim"
+              element={
+                <StagePlaceholder
+                  stage="TAHAP 5"
+                  title="Modul 5: Complementary Team Matching Board"
+                  description="Papan rekrutmen tim lintas fakultas dengan pencocokan anti-similarity pada 4 peran (Hacker, Researcher, Designer, Hustler)."
+                />
+              }
+            />
+            <Route
+              path="copilot"
+              element={
+                <StagePlaceholder
+                  stage="TAHAP 4"
+                  title="Modul 6: AI Campus Copilot & Escalation Gate"
+                  description="Tanya-jawab Hybrid RAG bersitasi halaman langsung dari dokumen resmi akademik.uny.ac.id dengan pemicu draf tiket DPA otomatis di bawah skor 0.70."
+                />
+              }
+            />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </ProfileProvider>
+  )
+}
