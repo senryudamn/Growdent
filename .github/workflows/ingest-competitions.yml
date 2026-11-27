@@ -1,0 +1,50 @@
+name: Growdent Competition Auto-Sync (Serper.dev)
+
+on:
+  schedule:
+    # Berjalan otomatis tiap hari pukul 06:00 WIB (23:00 UTC)
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Uji tanpa menulis ke Supabase (true/false)'
+        required: false
+        default: 'false'
+        type: boolean
+      max_per_query:
+        description: 'Batas hasil organik per kueri'
+        required: false
+        default: '6'
+        type: string
+
+jobs:
+  ingest-competitions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install --upgrade pip requests pytest
+
+      - name: Run unit tests (anti-duplicate & URL filter)
+        run: python -m pytest scripts/test_ingest_competitions.py -v
+
+      - name: Run Serper.dev + Gemini Competition Ingestion
+        env:
+          SERPER_API_KEY: ${{ secrets.SERPER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_CHAT_MODEL: gemini-3.5-flash-lite
+        run: |
+          ARGS="--max-per-query ${{ github.event.inputs.max_per_query || '6' }}"
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          python scripts/ingest_competitions.py $ARGS

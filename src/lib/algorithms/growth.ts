@@ -107,6 +107,12 @@ export function pickBestSeniorRoadmap(params: {
 }
 
 // -------------------- MODUL 4: RADAR LOMBA & M_SCORE --------------------
+export interface MediaSourceItem {
+  platform: 'Web Resmi' | 'Portal Lomba' | 'Instagram' | 'TikTok' | 'Web' | string
+  label: string
+  url: string
+}
+
 export interface CompetitionItem {
   id: string
   title: string
@@ -120,7 +126,8 @@ export interface CompetitionItem {
   required_roles: TeamRole[]
   relevant_tags: string[]
   preferred_styles: LearningStyle[]
-  registration_deadline: string // ISO string
+  registration_deadline: string | null // null jika tenggat hanya ada di gambar poster
+  deadline_label?: string
   guidebook_summary: {
     tema: string
     luaran_wajib: string
@@ -128,6 +135,9 @@ export interface CompetitionItem {
     konversi_sks: string
   }
   guidebook_url: string
+  media_sources?: MediaSourceItem[]
+  source_origin?: 'supabase_live' | 'curated'
+  last_synced_at?: string
 }
 
 export interface CompetitionScoreResult {
@@ -153,11 +163,13 @@ export function computeCompetitionMScore(params: {
 }): CompetitionScoreResult {
   const { competition, profile, studentRole, studentTags } = params
   const nowMs = params.nowIso ? new Date(params.nowIso).getTime() : Date.now()
-  const deadlineMs = new Date(competition.registration_deadline).getTime()
 
   // Hard Constraint Filter (Filter_syarat)
   const rejectReasons: string[] = []
-  if (profile.active_semester < competition.min_semester || profile.active_semester > competition.max_semester) {
+  if (
+    profile.active_semester < competition.min_semester ||
+    profile.active_semester > competition.max_semester
+  ) {
     rejectReasons.push(
       `Batas semester peserta ${competition.min_semester}-${competition.max_semester} (Anda Semester ${profile.active_semester}).`,
     )
@@ -170,8 +182,11 @@ export function computeCompetitionMScore(params: {
   ) {
     rejectReasons.push(`Khusus program studi: ${competition.locked_majors.join(', ')}.`)
   }
-  if (!Number.isNaN(deadlineMs) && deadlineMs < nowMs) {
-    rejectReasons.push('Tenggat pendaftaran telah lewat.')
+  if (competition.registration_deadline) {
+    const deadlineMs = new Date(competition.registration_deadline).getTime()
+    if (!Number.isNaN(deadlineMs) && deadlineMs < nowMs) {
+      rejectReasons.push('Tenggat pendaftaran telah lewat.')
+    }
   }
 
   const eligible = rejectReasons.length === 0
@@ -189,7 +204,9 @@ export function computeCompetitionMScore(params: {
   const w2 = 0.25
   const w3 = 0.2
   const rawMScore =
-    competition.tier_weight * (w1 * simKrsRole + w2 * bonusLinjur + w3 * fitGayaBelajar) * filterSyarat
+    competition.tier_weight *
+    (w1 * simKrsRole + w2 * bonusLinjur + w3 * fitGayaBelajar) *
+    filterSyarat
 
   const mScore = Math.round(rawMScore * 1000) / 1000
   const matchPercentage = Math.min(100, Math.round((mScore / 1.3) * 100))
@@ -236,7 +253,7 @@ export interface TeamRecruitmentItem {
 export interface TeamMatchEvaluation {
   team: TeamRecruitmentItem
   compatibilityScore: number // 0 - 100
-  roleAntiSimilarity: number // 1.0 jika peran user mengisi slot kosong yang belum ada
+  roleAntiSimilarity: number
   goalAlignment: number
   scheduleAlignment: number
   reasons: string[]
@@ -253,23 +270,24 @@ export function computeTeamComplementarity(params: {
   const { team, userRole, userMajor, userSchedule, targetCompetitionId } = params
   const reasons: string[] = []
 
-  // 1. Anti-Similarity pada Peran (mencari kandidat yang mengisi slot kosong, bukan peran kembar)
   const needsUserRole = team.open_roles.includes(userRole)
   const roleAntiSimilarity = needsUserRole ? 1.0 : 0.15
   if (needsUserRole) {
-    reasons.push(`Peran ${userRole} Anda langsung mengisi slot kosong tim ini (anti-similarity optimal).`)
+    reasons.push(
+      `Peran ${userRole} Anda langsung mengisi slot kosong tim ini (anti-similarity optimal).`,
+    )
   } else {
-    reasons.push(`Slot peran ${userRole} sudah terisi. Tim ini sedang mencari ${team.open_roles.join(', ') || 'tidak ada'}.`)
+    reasons.push(
+      `Slot peran ${userRole} sudah terisi. Tim ini sedang mencari ${team.open_roles.join(', ') || 'tidak ada'}.`,
+    )
   }
 
-  // 2. High-Similarity pada Tujuan Kompetisi
   const goalAlignment =
     targetCompetitionId && team.competition_id === targetCompetitionId ? 1.0 : 0.72
   if (targetCompetitionId && team.competition_id === targetCompetitionId) {
     reasons.push(`Target lomba persis sama dengan pilihan Anda (${team.competition_title}).`)
   }
 
-  // 3. Keselarasan Jadwal Kerja
   let scheduleAlignment = 0.45
   if (team.work_schedule === userSchedule) {
     scheduleAlignment = 1.0
@@ -279,7 +297,6 @@ export function computeTeamComplementarity(params: {
     reasons.push(`Jadwal fleksibel sehingga mudah disinkronkan (${team.work_schedule}).`)
   }
 
-  // 4. Bonus Kolaborasi Lintas Prodi (Linjur)
   const isCrossMajor = !team.filled_roles.some(
     (m) => m.major.toLowerCase() === userMajor.toLowerCase(),
   )
@@ -289,7 +306,10 @@ export function computeTeamComplementarity(params: {
   }
 
   const total =
-    (0.45 * roleAntiSimilarity + 0.25 * goalAlignment + 0.18 * scheduleAlignment + 0.12 * linjurBonus) *
+    (0.45 * roleAntiSimilarity +
+      0.25 * goalAlignment +
+      0.18 * scheduleAlignment +
+      0.12 * linjurBonus) *
     100
 
   const compatibilityScore = Math.round(total)
