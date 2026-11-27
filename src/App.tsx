@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ProfileProvider } from './lib/profileContext'
 import { WorkspaceLayout } from './components/layout/WorkspaceLayout'
 import { LandingPage } from './features/landing/LandingPage'
@@ -29,6 +29,14 @@ const CopilotPage = lazy(() =>
   import('./features/copilot/CopilotPage').then((m) => ({ default: m.CopilotPage })),
 )
 
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }, [pathname])
+  return null
+}
+
 function RouteFallback() {
   return (
     <div className="flex min-h-[50dvh] items-center justify-center p-6">
@@ -41,6 +49,7 @@ export default function App() {
   return (
     <ProfileProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />

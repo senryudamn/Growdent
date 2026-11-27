@@ -13,19 +13,17 @@ import {
 import { useProfile } from '../../lib/profileContext'
 import { supabase } from '../../lib/supabase'
 import { buildGoogleCalendarUrl } from '../../lib/calendar'
+import { detectMajorCluster, getMajorClusterMeta, type MajorCluster } from '../../lib/algorithms/majorCluster'
 import {
   evaluateCurriculumDag,
   recommendNextSemesterKrs,
   type EvaluatedCourseNode,
 } from '../../lib/algorithms/dag'
 import {
+  getCurriculumDatasetForCluster,
   getDefaultPassedCoursesForSemester,
-  MEKATRONIKA_COURSES,
-  MEKATRONIKA_PREREQUISITES,
 } from './curriculumData'
 import type { CourseItem, CoursePrerequisite } from '../../types/growdent'
-
-const KRS_STORAGE_KEY = 'growdent_krs_state_v1'
 
 interface StoredKrsState {
   passedCodes: string[]
@@ -33,57 +31,93 @@ interface StoredKrsState {
   lastIps: number
 }
 
+function getStorageKeyForCluster(cluster: MajorCluster): string {
+  return cluster === 'TEKNIK' ? 'growdent_krs_state_v1' : `growdent_krs_state_v1_${cluster}`
+}
+
+function loadStoredKrs(
+  cluster: MajorCluster,
+  activeSemester: number,
+  courses: CourseItem[],
+): StoredKrsState {
+  const validCodes = new Set(courses.map((c) => c.course_code))
+  try {
+    const raw = localStorage.getItem(getStorageKeyForCluster(cluster))
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<StoredKrsState>
+      const cleanPassed = (parsed.passedCodes ?? []).filter((c) => validCodes.has(c))
+      const cleanPlanned = (parsed.plannedCodes ?? []).filter((c) => validCodes.has(c))
+      return {
+        passedCodes:
+          cleanPassed.length > 0
+            ? cleanPassed
+            : getDefaultPassedCoursesForSemester(activeSemester, courses),
+        plannedCodes: cleanPlanned,
+        lastIps: typeof parsed.lastIps === 'number' ? parsed.lastIps : 3.35,
+      }
+    }
+  } catch {
+    // gunakan default semester
+  }
+  return {
+    passedCodes: getDefaultPassedCoursesForSemester(activeSemester, courses),
+    plannedCodes: [],
+    lastIps: 3.35,
+  }
+}
+
 export function KrsAdvisorPage() {
   const { profile, updateStateVector } = useProfile()
 
-  const [courses, setCourses] = useState<CourseItem[]>(MEKATRONIKA_COURSES)
-  const [prerequisites, setPrerequisites] = useState<CoursePrerequisite[]>(MEKATRONIKA_PREREQUISITES)
-  const [dataSource, setDataSource] = useState<'SUPABASE' | 'LOKAL'>('LOKAL')
-  const [loadingData, setLoadingData] = useState<boolean>(Boolean(supabase))
+  const studyProgram = profile?.study_program ?? 'S1 Pendidikan Teknik Mekatronika'
+  const activeSemester = profile?.active_semester ?? 5
+  const cluster = useMemo(() => detectMajorCluster(studyProgram), [studyProgram])
+  const clusterMeta = useMemo(() => getMajorClusterMeta(studyProgram), [studyProgram])
+  const localDataset = useMemo(() => getCurriculumDatasetForCluster(cluster), [cluster])
+
+  const [courses, setCourses] = useState<CourseItem[]>(localDataset.courses)
+  const [prerequisites, setPrerequisites] = useState<CoursePrerequisite[]>(
+    localDataset.prerequisites,
+  )
+  const [dataSource, setDataSource] = useState<'SUPABASE' | 'ADAPTIF'>('ADAPTIF')
+  const [loadingData, setLoadingData] = useState<boolean>(
+    cluster === 'TEKNIK' && Boolean(supabase),
+  )
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  const [passedCodes, setPassedCodes] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(KRS_STORAGE_KEY)
-      if (raw) return (JSON.parse(raw) as StoredKrsState).passedCodes
-    } catch {
-      // gunakan default semester
-    }
-    return getDefaultPassedCoursesForSemester(profile?.active_semester ?? 5)
-  })
-
-  const [plannedCodes, setPlannedCodes] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(KRS_STORAGE_KEY)
-      if (raw) return (JSON.parse(raw) as StoredKrsState).plannedCodes
-    } catch {
-      // gunakan kosong
-    }
-    return []
-  })
-
-  const [lastIps, setLastIps] = useState<number>(() => {
-    try {
-      const raw = localStorage.getItem(KRS_STORAGE_KEY)
-      if (raw) return (JSON.parse(raw) as StoredKrsState).lastIps
-    } catch {
-      // default
-    }
-    return 3.35
-  })
+  const initialState = loadStoredKrs(cluster, activeSemester, localDataset.courses)
+  const [passedCodes, setPassedCodes] = useState<string[]>(initialState.passedCodes)
+  const [plannedCodes, setPlannedCodes] = useState<string[]>(initialState.plannedCodes)
+  const [lastIps, setLastIps] = useState<number>(initialState.lastIps)
 
   const [interactionMode, setInteractionMode] = useState<'PLAN' | 'HISTORY'>('PLAN')
-  const [selectedCode, setSelectedCode] = useState<string>('MKT6501')
+  const [selectedCode, setSelectedCode] = useState<string>(localDataset.defaultSelectedCode)
   const [syncNotice, setSyncNotice] = useState<string | null>(null)
 
-  // Muat kurikulum dari Supabase jika tersedia; fallback mulus ke golden dataset lokal
+  // Sinkronkan graf kurikulum tiap kali rumpun jurusan atau semester berubah
   useEffect(() => {
-    if (!supabase) {
+    const dataset = getCurriculumDatasetForCluster(cluster)
+    const restored = loadStoredKrs(cluster, activeSemester, dataset.courses)
+
+    setCourses(dataset.courses)
+    setPrerequisites(dataset.prerequisites)
+    setPassedCodes(restored.passedCodes)
+    setPlannedCodes(restored.plannedCodes)
+    setLastIps(restored.lastIps)
+    setSelectedCode(dataset.defaultSelectedCode)
+    setLoadError(null)
+    setSyncNotice(null)
+
+    if (cluster !== 'TEKNIK' || !supabase) {
+      setDataSource('ADAPTIF')
       setLoadingData(false)
       return
     }
+
     let mounted = true
-    async function fetchCurriculum() {
+    setLoadingData(true)
+
+    async function fetchTeknikCurriculum() {
       try {
         const [{ data: courseRows, error: cErr }, { data: prereqRows, error: pErr }] =
           await Promise.all([
@@ -105,30 +139,34 @@ export function KrsAdvisorPage() {
           setCourses(courseRows as CourseItem[])
           setPrerequisites((prereqRows ?? []) as CoursePrerequisite[])
           setDataSource('SUPABASE')
+        } else if (mounted) {
+          setDataSource('ADAPTIF')
         }
       } catch (err) {
         if (mounted) {
+          setDataSource('ADAPTIF')
           setLoadError(
             err instanceof Error
-              ? `Gagal memuat tabel courses dari Supabase (${err.message}). Menggunakan dataset lokal Mekatronika UNY.`
-              : 'Menggunakan dataset lokal Mekatronika UNY.',
+              ? `Gagal memuat tabel courses dari Supabase (${err.message}). Menggunakan dataset referensi lokal.`
+              : 'Menggunakan dataset referensi lokal.',
           )
         }
       } finally {
         if (mounted) setLoadingData(false)
       }
     }
-    void fetchCurriculum()
+
+    void fetchTeknikCurriculum()
     return () => {
       mounted = false
     }
-  }, [])
+  }, [cluster, activeSemester])
 
-  // Simpan state KRS lokal setiap berubah
+  // Simpan state KRS per rumpun jurusan
   useEffect(() => {
     const payload: StoredKrsState = { passedCodes, plannedCodes, lastIps }
-    localStorage.setItem(KRS_STORAGE_KEY, JSON.stringify(payload))
-  }, [passedCodes, plannedCodes, lastIps])
+    localStorage.setItem(getStorageKeyForCluster(cluster), JSON.stringify(payload))
+  }, [cluster, passedCodes, plannedCodes, lastIps])
 
   const evaluation = useMemo(
     () =>
@@ -138,9 +176,9 @@ export function KrsAdvisorPage() {
         passedCodes,
         plannedCodes,
         lastIps,
-        activeSemester: profile?.active_semester ?? 5,
+        activeSemester,
       }),
-    [courses, prerequisites, passedCodes, plannedCodes, lastIps, profile?.active_semester],
+    [courses, prerequisites, passedCodes, plannedCodes, lastIps, activeSemester],
   )
 
   const selectedNode: EvaluatedCourseNode | undefined =
@@ -175,7 +213,6 @@ export function KrsAdvisorPage() {
       setPassedCodes((prev) => {
         const exists = prev.includes(code)
         const nextPassed = exists ? prev.filter((c) => c !== code) : [...prev, code]
-        // Bersihkan dari rencana jika baru ditandai lulus
         if (!exists) {
           setPlannedCodes((p) => p.filter((c) => c !== code))
         }
@@ -184,7 +221,6 @@ export function KrsAdvisorPage() {
       return
     }
 
-    // Mode PLAN: hanya boleh pilih jika status AVAILABLE atau PLANNED
     if (node.status === 'PLANNED') {
       setPlannedCodes((prev) => prev.filter((c) => c !== code))
     } else if (node.status === 'AVAILABLE' && node.canPlan) {
@@ -198,7 +234,7 @@ export function KrsAdvisorPage() {
       prerequisites,
       passedCodes,
       lastIps,
-      activeSemester: profile?.active_semester ?? 5,
+      activeSemester,
       priority: profile?.krs_priority ?? 'SEIMBANG',
     })
     setPlannedCodes(nextPlan)
@@ -208,7 +244,7 @@ export function KrsAdvisorPage() {
   }
 
   function handleResetBySemester() {
-    const defaults = getDefaultPassedCoursesForSemester(profile?.active_semester ?? 5)
+    const defaults = getDefaultPassedCoursesForSemester(activeSemester, courses)
     setPassedCodes(defaults)
     setPlannedCodes([])
     setSyncNotice('Riwayat kelulusan dikembalikan sesuai semester aktif profil Anda.')
@@ -217,7 +253,8 @@ export function KrsAdvisorPage() {
   async function handleSaveToProfileAndDb() {
     await updateStateVector({ c_acad: evaluation.calculatedAcadScore })
 
-    if (supabase && profile && !profile.is_demo) {
+    // Sinkronkan riwayat baris ke tabel user_krs_history jika memakai kode courses Supabase (Mekatronika)
+    if (supabase && profile && !profile.is_demo && cluster === 'TEKNIK') {
       const { data: authData } = await supabase.auth.getUser()
       if (authData.user) {
         const rows = [
@@ -231,7 +268,7 @@ export function KrsAdvisorPage() {
           ...plannedCodes.map((code) => ({
             user_id: authData.user!.id,
             course_code: code,
-            semester_taken: profile.active_semester,
+            semester_taken: activeSemester,
             status: 'PLANNED',
             grade: null,
           })),
@@ -245,7 +282,7 @@ export function KrsAdvisorPage() {
     }
 
     setSyncNotice(
-      `Simulasi KRS disimpan. Sumbu C-acad pada Vektor St diperbarui menjadi ${evaluation.calculatedAcadScore}/100.`,
+      `Simulasi KRS (${studyProgram}) disimpan. Sumbu C-acad pada Vektor St diperbarui menjadi ${evaluation.calculatedAcadScore}/100.`,
     )
   }
 
@@ -260,12 +297,21 @@ export function KrsAdvisorPage() {
       : 'Belum ada mata kuliah dipilih.'
 
   const dpaCalendarUrl = buildGoogleCalendarUrl({
-    title: 'Konsultasi Perwalian & Persetujuan KRS dengan DPA (Growdent)',
+    title: `Konsultasi Perwalian & Persetujuan KRS (${studyProgram})`,
     details: `Rekomendasi Perencanaan Awal KRS (Total ${evaluation.plannedSks}/${evaluation.maxSks} SKS):\n${plannedListText}\n\nCatatan: Wajib dikonsultasikan dan disetujui oleh Dosen Pembimbing Akademik (DPA).`,
-    location: 'Fakultas Teknik UNY / Ruang DPA',
+    location: 'Kampus UNY / Ruang DPA',
     startIso: '2026-12-03T09:00:00+07:00',
     endIso: '2026-12-03T10:00:00+07:00',
   })
+
+  const workloadMessage =
+    cluster === 'TEKNIK'
+      ? evaluation.labWarningMessage
+      : evaluation.labLoadLevel === 'OVERLOAD'
+        ? 'Beban proyek/praktik berat terlalu menumpuk di satu semester. Pertimbangkan menggeser 1 mata kuliah praktik.'
+        : evaluation.labLoadLevel === 'WASPADA'
+          ? 'Kombinasi tugas proyek cukup padat. Pastikan manajemen waktu riset dan studi kasus seimbang.'
+          : 'Komposisi beban teori dan praktik/proyek berada pada rentang aman.'
 
   return (
     <div className="space-y-6">
@@ -277,14 +323,15 @@ export function KrsAdvisorPage() {
               MODUL 2 · DAG CURRICULUM ENGINE O(V+E)
             </span>
             <span className="font-mono-data rounded border border-[var(--border-ledger)] bg-white px-2 py-0.5 text-xs text-[var(--ink-secondary)]">
-              Sumber: {dataSource === 'SUPABASE' ? 'Supabase DB' : 'Golden Dataset Mekatronika UNY'}
+              {dataSource === 'SUPABASE' ? 'Supabase DB · Mekatronika UNY' : localDataset.datasetLabel}
             </span>
           </div>
           <h1 className="mt-1 text-2xl font-bold text-[var(--ink-primary)]">
             Smart KRS Advisor & Visualizer Prasyarat
           </h1>
           <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Validasi prasyarat keras dan lunak, deteksi jalur kritis, dan pantau beban praktikum sebelum perwalian.
+            Disesuaikan untuk <strong>{studyProgram}</strong> ({clusterMeta.label}): validasi
+            prasyarat keras dan lunak, jalur kritis, serta keseimbangan beban studi sebelum perwalian.
           </p>
         </div>
 
@@ -309,20 +356,36 @@ export function KrsAdvisorPage() {
         </div>
       </div>
 
-      {/* Guardrail Tata Kelola Wajib */}
-      <div className="rounded-lg border border-[var(--ochre-border)] bg-[var(--ochre-100)] px-4 py-3 text-sm text-[var(--ink-primary)]">
-        <strong className="text-[var(--ochre-ink)]">Rekomendasi Perencanaan Awal:</strong> Wajib
-        dikonsultasikan dan disetujui oleh Dosen Pembimbing Akademik (DPA).
+      {/* Guardrail Tata Kelola & Info Konteks Kurikulum */}
+      <div className="space-y-2.5">
+        <div className="rounded-lg border border-[var(--ochre-border)] bg-[var(--ochre-100)] px-4 py-3 text-sm text-[var(--ink-primary)]">
+          <strong className="text-[var(--ochre-ink)]">Rekomendasi Perencanaan Awal:</strong> Wajib
+          dikonsultasikan dan disetujui oleh Dosen Pembimbing Akademik (DPA).
+        </div>
+
+        {cluster !== 'TEKNIK' && (
+          <div className="rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)]/70 px-4 py-2.5 text-xs text-[var(--forest-800)]">
+            Menampilkan struktur graf DAG adaptif untuk <strong>{clusterMeta.label}</strong> sesuai
+            profil <strong>{studyProgram}</strong>. Fitur unggah silabus PDF prodi mandiri (Auto-DAG
+            Builder) dijadwalkan pada tahap Live Build Final Day.
+          </div>
+        )}
       </div>
 
       {loadError && (
-        <div role="status" className="rounded-lg border border-[var(--border-strong)] bg-white px-4 py-3 text-xs text-[var(--ink-secondary)]">
+        <div
+          role="status"
+          className="rounded-lg border border-[var(--border-strong)] bg-white px-4 py-3 text-xs text-[var(--ink-secondary)]"
+        >
           {loadError}
         </div>
       )}
 
       {syncNotice && (
-        <div role="status" className="rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] px-4 py-3 text-sm font-medium text-[var(--forest-800)]">
+        <div
+          role="status"
+          className="rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] px-4 py-3 text-sm font-medium text-[var(--forest-800)]"
+        >
           {syncNotice}
         </div>
       )}
@@ -342,10 +405,13 @@ export function KrsAdvisorPage() {
               max="4.0"
               value={lastIps}
               onChange={(e) => setLastIps(Math.min(4, Math.max(0, Number(e.target.value) || 0)))}
-              className="min-h-[40px] w-24 rounded border border-[var(--border-strong)] bg-white px-2.5 font-mono-data text-base font-bold text-[var(--ink-primary)]"
+              className="min-h-[44px] w-24 rounded border border-[var(--border-strong)] bg-white px-2.5 font-mono-data text-base font-bold text-[var(--ink-primary)]"
             />
             <span className="text-xs text-[var(--ink-secondary)]">
-              Batas Maks: <strong className="font-mono-data text-[var(--forest-700)]">{evaluation.maxSks} SKS</strong>
+              Batas Maks:{' '}
+              <strong className="font-mono-data text-[var(--forest-700)]">
+                {evaluation.maxSks} SKS
+              </strong>
             </span>
           </div>
         </div>
@@ -354,10 +420,14 @@ export function KrsAdvisorPage() {
           <p className="font-mono-data text-xs text-[var(--ink-muted)]">KUOTA RENCANA KRS</p>
           <p className="mt-1.5 font-mono-data text-2xl font-bold text-[var(--forest-700)]">
             {evaluation.plannedSks}{' '}
-            <span className="text-sm font-medium text-[var(--ink-secondary)]">/ {evaluation.maxSks} SKS</span>
+            <span className="text-sm font-medium text-[var(--ink-secondary)]">
+              / {evaluation.maxSks} SKS
+            </span>
           </p>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-            Sisa kuota: <span className="font-mono-data font-semibold">{evaluation.remainingSks} SKS</span> · Lulus: {evaluation.passedSks} SKS
+            Sisa kuota:{' '}
+            <span className="font-mono-data font-semibold">{evaluation.remainingSks} SKS</span> ·
+            Lulus: {evaluation.passedSks} SKS
           </p>
         </div>
 
@@ -371,7 +441,9 @@ export function KrsAdvisorPage() {
           }`}
         >
           <div className="flex items-center justify-between">
-            <p className="font-mono-data text-xs text-[var(--ink-muted)]">BEBAN PRAKTIKUM LAB</p>
+            <p className="font-mono-data text-xs text-[var(--ink-muted)]">
+              {localDataset.workloadLabel}
+            </p>
             <span
               className={`font-mono-data rounded px-2 py-0.5 text-xs font-semibold ${
                 evaluation.labLoadLevel === 'OVERLOAD'
@@ -385,9 +457,10 @@ export function KrsAdvisorPage() {
             </span>
           </div>
           <p className="mt-1.5 font-mono-data text-lg font-bold text-[var(--ink-primary)]">
-            Skor {evaluation.labIntensityTotal} · {evaluation.intensiveLabCount} Lab Intensif
+            Skor {evaluation.labIntensityTotal} · {evaluation.intensiveLabCount}{' '}
+            {cluster === 'TEKNIK' ? 'Lab Intensif' : 'Proyek Intensif'}
           </p>
-          <p className="mt-1 text-xs text-[var(--ink-secondary)]">{evaluation.labWarningMessage}</p>
+          <p className="mt-1 text-xs text-[var(--ink-secondary)]">{workloadMessage}</p>
         </div>
 
         <div className="ledger-panel p-4">
@@ -407,7 +480,11 @@ export function KrsAdvisorPage() {
 
       {/* Bar Kontrol Mode Klik & Legenda */}
       <div className="ledger-panel flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Pilih mode interaksi graf">
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Pilih mode interaksi graf"
+        >
           <button
             type="button"
             onClick={() => setInteractionMode('PLAN')}
@@ -442,7 +519,7 @@ export function KrsAdvisorPage() {
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--ink-secondary)]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-sm bg-[var(--forest-100)] border border-[var(--forest-700)]" />
+            <span className="h-3 w-3 rounded-sm border border-[var(--forest-700)] bg-[var(--forest-100)]" />
             Lulus
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -450,15 +527,15 @@ export function KrsAdvisorPage() {
             Rencana KRS
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-sm bg-white border border-[var(--border-strong)]" />
+            <span className="h-3 w-3 rounded-sm border border-[var(--border-strong)] bg-white" />
             Tersedia
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-sm bg-[var(--bg-subtle)] border border-[var(--border-ledger)]" />
+            <span className="h-3 w-3 rounded-sm border border-[var(--border-ledger)] bg-[var(--bg-subtle)]" />
             Terkunci
           </span>
           <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ochre-ink)]">
-            <span className="h-3 w-3 rounded-sm bg-[var(--ochre-100)] border border-[var(--ochre-600)]" />
+            <span className="h-3 w-3 rounded-sm border border-[var(--ochre-600)] bg-[var(--ochre-100)]" />
             Jalur Kritis
           </span>
         </div>
@@ -575,7 +652,7 @@ export function KrsAdvisorPage() {
                                       : 'border border-[var(--border-strong)] bg-white text-[var(--ink-secondary)]'
                                   }`}
                                 >
-                                  Lab Berat
+                                  {localDataset.heavyBadgeLabel}
                                 </span>
                               )}
                             </div>
@@ -606,7 +683,7 @@ export function KrsAdvisorPage() {
               <p className="mt-1 font-mono-data text-xs text-[var(--ink-secondary)]">
                 Semester Ideal {selectedNode.course.ideal_semester} · {selectedNode.course.sks} SKS
                 (Teori {selectedNode.course.theory_sks} / Praktik {selectedNode.course.practicum_sks}) ·
-                Intensitas Lab {selectedNode.course.lab_intensity}/3
+                Intensitas {cluster === 'TEKNIK' ? 'Lab' : 'Praktik'} {selectedNode.course.lab_intensity}/3
               </p>
 
               {selectedNode.blockReason && (
@@ -622,7 +699,9 @@ export function KrsAdvisorPage() {
                     Prasyarat Hulu (Ring Oranye di Graf):
                   </p>
                   {selectedNode.hardPrereqs.length === 0 && selectedNode.softPrereqs.length === 0 ? (
-                    <p className="mt-1 text-[var(--ink-muted)]">Tidak ada prasyarat (mata kuliah dasar).</p>
+                    <p className="mt-1 text-[var(--ink-muted)]">
+                      Tidak ada prasyarat (mata kuliah dasar).
+                    </p>
                   ) : (
                     <ul className="mt-1 space-y-1">
                       {selectedNode.hardPrereqs.map((code) => (
@@ -644,7 +723,9 @@ export function KrsAdvisorPage() {
                     Membuka Mata Kuliah Hilir (Ring Hijau di Graf):
                   </p>
                   {selectedNode.unlocksCourses.length === 0 ? (
-                    <p className="mt-1 text-[var(--ink-muted)]">Simpul akhir (tidak mengunci mata kuliah lanjutan).</p>
+                    <p className="mt-1 text-[var(--ink-muted)]">
+                      Simpul akhir (tidak mengunci mata kuliah lanjutan).
+                    </p>
                   ) : (
                     <ul className="mt-1 space-y-1">
                       {selectedNode.unlocksCourses.map((code) => (
@@ -670,8 +751,8 @@ export function KrsAdvisorPage() {
 
             {plannedCodes.length === 0 ? (
               <p className="mt-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3.5 text-xs text-[var(--ink-secondary)]">
-                Belum ada mata kuliah dipilih. Klik mata kuliah berstatus <strong>Tersedia</strong> pada
-                graf di sebelah kiri, atau tekan tombol <strong>Susun Rekomendasi Aman</strong>.
+                Belum ada mata kuliah dipilih. Klik mata kuliah berstatus <strong>Tersedia</strong>{' '}
+                pada graf di sebelah kiri, atau tekan tombol <strong>Susun Rekomendasi Aman</strong>.
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-[var(--border-ledger)] text-xs">
@@ -687,12 +768,14 @@ export function KrsAdvisorPage() {
                         <p className="truncate text-[var(--ink-primary)]">{item.course_name}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <span className="font-mono-data text-[var(--ink-secondary)]">{item.sks} SKS</span>
+                        <span className="font-mono-data text-[var(--ink-secondary)]">
+                          {item.sks} SKS
+                        </span>
                         <button
                           type="button"
                           onClick={() => setPlannedCodes((prev) => prev.filter((c) => c !== code))}
                           aria-label={`Hapus ${item.course_name} dari draf KRS`}
-                          className="rounded border border-[var(--border-ledger)] px-2 py-1 text-[11px] text-[var(--danger-ink)] hover:bg-[var(--danger-bg)]"
+                          className="min-h-[36px] rounded border border-[var(--border-ledger)] px-2.5 text-[11px] text-[var(--danger-ink)] hover:bg-[var(--danger-bg)]"
                         >
                           Hapus
                         </button>

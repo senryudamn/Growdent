@@ -4,13 +4,44 @@ import {
   computeSeniorSimilarity,
   computeTeamComplementarity,
   cosineSimilarityBinary,
+  pickBestSeniorRoadmap,
   type CompetitionItem,
   type SeniorRoadmapProfile,
   type TeamRecruitmentItem,
 } from './growth'
+import { detectMajorCluster, getDefaultRoleForMajor } from './majorCluster'
 import { DEMO_STUDENT_PROFILE } from './profile'
+import { SENIOR_ROADMAPS_DATA } from '../../features/growthData'
 
-describe('Modul 3, 4 & 5: Cosine Similarity, M_score 3 Klasemen, dan Complementary Team Matching', () => {
+describe('Modul 3, 4 & 5: Adaptasi Lintas Jurusan, Cosine Similarity, M_score & Team Matching', () => {
+  it('mendeteksi rumpun jurusan dan peran default lomba secara akurat', () => {
+    expect(detectMajorCluster('S1 Pendidikan Teknik Mekatronika')).toBe('TEKNIK')
+    expect(detectMajorCluster('S1 Manajemen')).toBe('EKONOMI_BISNIS')
+    expect(detectMajorCluster('S1 Sastra Indonesia')).toBe('HUMANIORA_PENDIDIKAN')
+
+    expect(getDefaultRoleForMajor('S1 Manajemen')).toBe('HUSTLER')
+    expect(getDefaultRoleForMajor('S1 Sastra Indonesia')).toBe('RESEARCHER')
+    expect(getDefaultRoleForMajor('S1 Desain Komunikasi Visual')).toBe('DESIGNER')
+    expect(getDefaultRoleForMajor('S1 Pendidikan Teknik Mekatronika')).toBe('HACKER')
+  })
+
+  it('mengarahkan mahasiswa S1 Manajemen ke senior Ekonomi & Bisnis, bukan Teknik/IoT', () => {
+    const manajemenProfile = {
+      ...DEMO_STUDENT_PROFILE,
+      study_program: 'S1 Manajemen',
+      school_background: 'SMA_NON_IPA' as const,
+      baseline_level: 0 as const,
+    }
+    const picked = pickBestSeniorRoadmap({
+      profile: manajemenProfile,
+      studentTags: ['manajemen', 'bisnis', 'business-case', 'keuangan'],
+      seniors: SENIOR_ROADMAPS_DATA,
+    })
+
+    expect(picked.senior.domain).toBe('EKONOMI_BISNIS')
+    expect(picked.senior.milestones.some((m) => m.title.toLowerCase().includes('pcb'))).toBe(false)
+  })
+
   it('menghitung Cosine Similarity biner secara presisi', () => {
     expect(cosineSimilarityBinary(['iot', 'plc'], ['iot', 'plc'])).toBeCloseTo(1, 5)
     expect(cosineSimilarityBinary(['iot'], ['akuntansi'])).toBe(0)
@@ -21,6 +52,7 @@ describe('Modul 3, 4 & 5: Cosine Similarity, M_score 3 Klasemen, dan Complementa
     const seniorCocok: SeniorRoadmapProfile = {
       id: 's1',
       persona_label: 'Senior Juara PKM-KC Mekatronika',
+      domain: 'TEKNIK',
       school_background: 'SMA_IPA',
       target_track: 'KOMPETISI',
       graduated_semester: 8,
@@ -101,6 +133,16 @@ describe('Modul 3, 4 & 5: Cosine Similarity, M_score 3 Klasemen, dan Complementa
       locked_majors: ['Ilmu Hukum'],
     }
 
+    const posterOnlyComp: CompetitionItem = {
+      ...tier3Comp,
+      id: 'ig-poster-only',
+      registration_deadline: null,
+      deadline_label: 'Cek tenggat pada poster sumber',
+      media_sources: [
+        { platform: 'Instagram', label: 'Instagram @infolomba', url: 'https://www.instagram.com/p/ABC123' },
+      ],
+    }
+
     const sTier1 = computeCompetitionMScore({
       competition: baseComp,
       profile: DEMO_STUDENT_PROFILE,
@@ -122,11 +164,20 @@ describe('Modul 3, 4 & 5: Cosine Similarity, M_score 3 Klasemen, dan Complementa
       studentTags: ['iot'],
       nowIso: '2026-11-27T08:00:00+07:00',
     })
+    const sPosterOnly = computeCompetitionMScore({
+      competition: posterOnlyComp,
+      profile: DEMO_STUDENT_PROFILE,
+      studentRole: 'HACKER',
+      studentTags: ['iot'],
+      nowIso: '2026-11-27T08:00:00+07:00',
+    })
 
     expect(sTier1.eligible).toBe(true)
     expect(sTier1.mScore).toBeGreaterThan(sTier3.mScore)
     expect(sLocked.eligible).toBe(false)
     expect(sLocked.mScore).toBe(0)
+    expect(sPosterOnly.eligible).toBe(true)
+    expect(sPosterOnly.mScore).toBeGreaterThan(0)
   })
 
   it('menerapkan prinsip anti-similarity peran pada Complementary Team Matching Board', () => {

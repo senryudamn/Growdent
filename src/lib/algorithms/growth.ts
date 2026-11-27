@@ -5,6 +5,7 @@ import type {
   TargetTrack,
   TeamRole,
 } from '../../types/growdent'
+import { detectMajorCluster, type MajorCluster } from './majorCluster'
 
 // -------------------- MODUL 3: HIDDEN CURRICULUM --------------------
 export interface MicroMission {
@@ -24,6 +25,7 @@ export interface MicroMission {
 export interface SeniorRoadmapProfile {
   id: string
   persona_label: string
+  domain: MajorCluster | 'ALL'
   school_background: SchoolBackground
   target_track: TargetTrack
   graduated_semester: number
@@ -93,20 +95,36 @@ export function pickBestSeniorRoadmap(params: {
   studentTags: string[]
   seniors: SeniorRoadmapProfile[]
 }): SeniorMatchResult {
-  const ranked = params.seniors.map((senior) =>
-    computeSeniorSimilarity({
+  const userCluster = detectMajorCluster(params.profile.study_program)
+  const domainCompatible = params.seniors.filter(
+    (s) => s.domain === userCluster || s.domain === 'ALL',
+  )
+  const pool = domainCompatible.length > 0 ? domainCompatible : params.seniors
+
+  const ranked = pool.map((senior) => {
+    const res = computeSeniorSimilarity({
       studentTags: params.studentTags,
       schoolBackground: params.profile.school_background,
       activeSemester: params.profile.active_semester,
       targetTrack: params.profile.target_track,
       senior,
-    }),
-  )
-  ranked.sort((a, b) => b.score - a.score)
-  return ranked[0]
+    })
+    const domainPriority = senior.domain === userCluster ? 0.08 : 0
+    return { res, sortScore: res.score + domainPriority }
+  })
+
+  ranked.sort((a, b) => b.sortScore - a.sortScore)
+  return ranked[0].res
 }
 
 // -------------------- MODUL 4: RADAR LOMBA & M_SCORE --------------------
+export type CompetitionCategory =
+  | 'TEKNOLOGI'
+  | 'BISNIS'
+  | 'RISET_ESAI'
+  | 'KREATIF_DESAIN'
+  | 'PENDIDIKAN_SOSIAL'
+
 export interface MediaSourceItem {
   platform: 'Web Resmi' | 'Portal Lomba' | 'Instagram' | 'TikTok' | 'Web' | string
   label: string
@@ -140,8 +158,52 @@ export interface CompetitionItem {
   last_synced_at?: string
 }
 
+export function deriveCompetitionCategory(comp: CompetitionItem): CompetitionCategory {
+  const blob = [
+    comp.title,
+    comp.organizer,
+    comp.guidebook_summary.tema,
+    ...comp.relevant_tags,
+  ]
+    .join(' ')
+    .toLowerCase()
+
+  if (
+    ['bisnis', 'business', 'wirausaha', 'p2mw', 'akuntansi', 'manajemen', 'keuangan', 'startup'].some(
+      (kw) => blob.includes(kw),
+    )
+  ) {
+    return 'BISNIS'
+  }
+  if (
+    ['video', 'desain', 'poster', 'kreatif', 'animasi', 'fotografi', 'ui/ux', 'ux'].some((kw) =>
+      blob.includes(kw),
+    )
+  ) {
+    return 'KREATIF_DESAIN'
+  }
+  if (
+    ['pendidikan', 'lidm', 'pembelajaran', 'sosial', 'budaya', 'sastra', 'pilmapres'].some((kw) =>
+      blob.includes(kw),
+    )
+  ) {
+    return 'PENDIDIKAN_SOSIAL'
+  }
+  if (
+    ['essay', 'esai', 'lkti', 'karya tulis', 'riset', 'ilmiah', 'paper', 'pkm'].some((kw) =>
+      blob.includes(kw),
+    ) &&
+    !blob.includes('karsa cipta') &&
+    !blob.includes('gemastik')
+  ) {
+    return 'RISET_ESAI'
+  }
+  return 'TEKNOLOGI'
+}
+
 export interface CompetitionScoreResult {
   competition: CompetitionItem
+  category: CompetitionCategory
   eligible: boolean
   rejectReasons: string[]
   mScore: number // 0 .. 1.30
@@ -163,6 +225,7 @@ export function computeCompetitionMScore(params: {
 }): CompetitionScoreResult {
   const { competition, profile, studentRole, studentTags } = params
   const nowMs = params.nowIso ? new Date(params.nowIso).getTime() : Date.now()
+  const category = deriveCompetitionCategory(competition)
 
   // Hard Constraint Filter (Filter_syarat)
   const rejectReasons: string[] = []
@@ -194,12 +257,11 @@ export function computeCompetitionMScore(params: {
 
   const tagSim = cosineSimilarityBinary(studentTags, competition.relevant_tags)
   const roleFit = competition.required_roles.includes(studentRole) ? 1.0 : 0.35
-  const simKrsRole = Math.min(1, 0.45 * tagSim + 0.55 * roleFit)
+  const simKrsRole = Math.min(1, 0.55 * tagSim + 0.45 * roleFit)
 
   const bonusLinjur = competition.requires_cross_major ? 1.0 : 0.5
   const fitGayaBelajar = competition.preferred_styles.includes(profile.learning_style) ? 1.0 : 0.72
 
-  // Formula kanonis: M_score = B_klasemen * (w1*Sim_KRS_Role + w2*Bonus_linjur + w3*Fit_gaya_belajar) * Filter_syarat
   const w1 = 0.55
   const w2 = 0.25
   const w3 = 0.2
@@ -213,6 +275,7 @@ export function computeCompetitionMScore(params: {
 
   return {
     competition,
+    category,
     eligible,
     rejectReasons,
     mScore,

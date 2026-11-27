@@ -14,8 +14,10 @@ import {
 import { useProfile } from '../../lib/profileContext'
 import { supabase } from '../../lib/supabase'
 import { buildGoogleCalendarUrl } from '../../lib/calendar'
+import { getDefaultRoleForMajor, getMajorClusterMeta } from '../../lib/algorithms/majorCluster'
 import {
   computeCompetitionMScore,
+  type CompetitionCategory,
   type CompetitionItem,
   type MediaSourceItem,
 } from '../../lib/algorithms/growth'
@@ -24,10 +26,18 @@ import { COMPETITIONS_CATALOG } from '../growthData'
 import type { LearningStyle, TeamRole } from '../../types/growdent'
 
 const ROLE_LABELS: Record<TeamRole, string> = {
-  HACKER: 'Builder / Hacker (Teknis & Purwarupa)',
-  RESEARCHER: 'Researcher / Data Analyst (Ilmiah)',
-  DESIGNER: 'Designer / UX (Antarmuka & Visual)',
-  HUSTLER: 'Hustler / Pitcher (Bisnis & Manajemen)',
+  HUSTLER: 'Strategis Bisnis / Pitcher (Manajemen & Komunikasi)',
+  RESEARCHER: 'Peneliti / Penulis Ilmiah (Riset, Esai & KTI)',
+  DESIGNER: 'Kreator Visual / UX (Desain, Video & Media)',
+  HACKER: 'Eksekutor Teknis / Builder (Coding & Purwarupa)',
+}
+
+const CATEGORY_LABELS: Record<CompetitionCategory, string> = {
+  BISNIS: 'Bisnis & Manajemen',
+  RISET_ESAI: 'KTI, Esai & Riset',
+  PENDIDIKAN_SOSIAL: 'Pendidikan & Sosial',
+  KREATIF_DESAIN: 'Kreatif, Video & Desain',
+  TEKNOLOGI: 'Teknologi & IoT',
 }
 
 const VALID_ROLES = new Set<TeamRole>(['HACKER', 'RESEARCHER', 'DESIGNER', 'HUSTLER'])
@@ -170,7 +180,13 @@ function formatDeadlineDisplay(comp: CompetitionItem): { text: string; hasExactD
 
 export function CompetitionsPage() {
   const { profile } = useProfile()
-  const [selectedRole, setSelectedRole] = useState<TeamRole>('HACKER')
+  const studyProgram = profile?.study_program ?? ''
+  const clusterMeta = useMemo(() => getMajorClusterMeta(studyProgram), [studyProgram])
+
+  const [selectedRole, setSelectedRole] = useState<TeamRole>(() =>
+    getDefaultRoleForMajor(studyProgram),
+  )
+  const [categoryFilter, setCategoryFilter] = useState<'ALL' | CompetitionCategory>('ALL')
   const [tierFilter, setTierFilter] = useState<'ALL' | 1 | 2 | 3>('ALL')
   const [originFilter, setOriginFilter] = useState<'ALL' | 'LIVE' | 'CURATED'>('ALL')
   const [showFilteredOut, setShowFilteredOut] = useState(true)
@@ -179,6 +195,11 @@ export function CompetitionsPage() {
   const [loadingLive, setLoadingLive] = useState<boolean>(Boolean(supabase))
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
+
+  // Sinkronkan peran default tiap kali mahasiswa mengganti Program Studi di profil
+  useEffect(() => {
+    setSelectedRole(getDefaultRoleForMajor(studyProgram))
+  }, [studyProgram])
 
   useEffect(() => {
     if (!supabase) {
@@ -202,7 +223,9 @@ export function CompetitionsPage() {
 
         if (!mounted) return
         if (error) {
-          setFetchError(`Gagal memuat katalog live Supabase (${error.message}). Menampilkan katalog referensi.`)
+          setFetchError(
+            `Gagal memuat katalog live Supabase (${error.message}). Menampilkan katalog referensi.`,
+          )
           setLiveItems([])
           return
         }
@@ -226,19 +249,22 @@ export function CompetitionsPage() {
   }, [reloadTick])
 
   const studentTags = useMemo(() => {
+    if (clusterMeta.cluster !== 'TEKNIK') {
+      return clusterMeta.defaultTags
+    }
     try {
       const raw = localStorage.getItem('growdent_krs_state_v1')
-      if (!raw) return ['iot', 'mikrokontroler', 'riset', 'ai-ml', 'cloud']
+      if (!raw) return clusterMeta.defaultTags
       const parsed = JSON.parse(raw) as { passedCodes?: string[]; plannedCodes?: string[] }
       const set = new Set([...(parsed.passedCodes ?? []), ...(parsed.plannedCodes ?? [])])
       const tags = MEKATRONIKA_COURSES.filter((c) => set.has(c.course_code)).flatMap(
         (c) => c.competency_tags,
       )
-      return tags.length > 0 ? tags : ['iot', 'mikrokontroler', 'riset', 'ai-ml']
+      return tags.length > 0 ? tags : clusterMeta.defaultTags
     } catch {
-      return ['iot', 'mikrokontroler', 'riset', 'ai-ml']
+      return clusterMeta.defaultTags
     }
-  }, [])
+  }, [clusterMeta])
 
   const combinedCatalog = useMemo(() => {
     const curatedTagged: CompetitionItem[] = COMPETITIONS_CATALOG.map((c) => ({
@@ -249,7 +275,6 @@ export function CompetitionsPage() {
     if (originFilter === 'LIVE') return liveItems
     if (originFilter === 'CURATED') return curatedTagged
 
-    // Gabungkan live Supabase di depan + katalog referensi tanpa judul ganda
     const seenTitle = new Set(liveItems.map((i) => i.title.toLowerCase().trim()))
     const merged = [...liveItems]
     for (const item of curatedTagged) {
@@ -272,6 +297,7 @@ export function CompetitionsPage() {
     )
 
     return evaluated
+      .filter((item) => (categoryFilter === 'ALL' ? true : item.category === categoryFilter))
       .filter((item) => (tierFilter === 'ALL' ? true : item.competition.tier === tierFilter))
       .filter((item) => (showFilteredOut ? true : item.eligible))
       .sort((a, b) => {
@@ -280,7 +306,7 @@ export function CompetitionsPage() {
         const bSources = b.competition.media_sources?.length ?? 1
         return bSources - aSources
       })
-  }, [combinedCatalog, profile, selectedRole, studentTags, tierFilter, showFilteredOut])
+  }, [combinedCatalog, profile, selectedRole, studentTags, categoryFilter, tierFilter, showFilteredOut])
 
   if (!profile) return null
 
@@ -289,14 +315,14 @@ export function CompetitionsPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
-            MODUL 4 · RADAR LOMBA 3 KLASEMEN & MULTI-MEDIA AGGREGATOR
+            MODUL 4 · RADAR LOMBA LINTAS JURUSAN · {clusterMeta.label.toUpperCase()}
           </p>
           <h1 className="mt-1 text-2xl font-bold text-[var(--ink-primary)]">
             Rekomendasi Kompetisi Berbasis M_score
           </h1>
           <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Menggabungkan lomba lintas media (Web Resmi, Instagram, TikTok, Portal Lomba) tanpa
-            duplikat, disaring berdasarkan peran fungsional dan Hard Constraint Filter.
+            Dikalibrasi untuk <strong>{profile.study_program}</strong> dengan agregasi lomba lintas
+            media tanpa duplikat, filter bidang, dan Hard Constraint Filter.
           </p>
         </div>
 
@@ -327,11 +353,11 @@ export function CompetitionsPage() {
         </div>
       )}
 
-      {/* Panel Filter Peran, Klasemen & Sumber */}
-      <section className="ledger-panel grid gap-4 p-4 sm:p-5 lg:grid-cols-12 lg:items-end">
-        <div className="lg:col-span-4">
+      {/* Panel Filter Lintas Jurusan */}
+      <section className="ledger-panel grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-12 lg:items-end">
+        <div className="sm:col-span-2 lg:col-span-4">
           <label htmlFor="roleSelect" className="block text-xs font-semibold text-[var(--ink-primary)]">
-            Peran Fungsional Anda di Tim Lomba
+            Peran Anda di Tim Lomba
           </label>
           <select
             id="roleSelect"
@@ -348,8 +374,27 @@ export function CompetitionsPage() {
         </div>
 
         <div className="lg:col-span-3">
+          <label htmlFor="categorySelect" className="block text-xs font-semibold text-[var(--ink-primary)]">
+            Bidang Kompetisi
+          </label>
+          <select
+            id="categorySelect"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value as 'ALL' | CompetitionCategory)}
+            className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
+          >
+            <option value="ALL">Semua Bidang</option>
+            {(Object.keys(CATEGORY_LABELS) as CompetitionCategory[]).map((cat) => (
+              <option key={cat} value={cat}>
+                {CATEGORY_LABELS[cat]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="lg:col-span-2">
           <label htmlFor="tierSelect" className="block text-xs font-semibold text-[var(--ink-primary)]">
-            Filter Klasemen Prioritas
+            Klasemen
           </label>
           <select
             id="tierSelect"
@@ -359,10 +404,10 @@ export function CompetitionsPage() {
             }
             className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
           >
-            <option value="ALL">Semua Klasemen</option>
-            <option value="1">Klasemen 1: Belmawa (1.3x)</option>
-            <option value="2">Klasemen 2: Internasional (1.2x)</option>
-            <option value="3">Klasemen 3: Nasional (1.0x)</option>
+            <option value="ALL">Semua</option>
+            <option value="1">Klasemen 1 (1.3x)</option>
+            <option value="2">Klasemen 2 (1.2x)</option>
+            <option value="3">Klasemen 3 (1.0x)</option>
           </select>
         </div>
 
@@ -376,26 +421,25 @@ export function CompetitionsPage() {
             onChange={(e) => setOriginFilter(e.target.value as 'ALL' | 'LIVE' | 'CURATED')}
             className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
           >
-            <option value="ALL">Gabungan (Live DB + Kurasi)</option>
-            <option value="LIVE">Otomatis Multi-Media (Supabase)</option>
-            <option value="CURATED">Kurasi Referensi Utama</option>
+            <option value="ALL">Semua (Live + Kurasi)</option>
+            <option value="LIVE">Otomatis Live DB</option>
+            <option value="CURATED">Kurasi Referensi</option>
           </select>
         </div>
 
-        <div className="flex items-center lg:col-span-2">
-          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">
+        <div className="sm:col-span-2 lg:col-span-12">
+          <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">
             <input
               type="checkbox"
               checked={showFilteredOut}
               onChange={(e) => setShowFilteredOut(e.target.checked)}
               className="h-4 w-4 accent-[var(--forest-700)]"
             />
-            <span>Lihat Hard Filter</span>
+            <span>Tampilkan kompetisi yang gugur oleh Hard Constraint Filter (batas semester/prodi)</span>
           </label>
         </div>
       </section>
 
-      {/* State Loading Awal */}
       {loadingLive && scoredCompetitions.length === 0 ? (
         <div className="ledger-panel p-8 text-center font-mono-data text-xs text-[var(--forest-700)]">
           MEMUAT KATALOG LOMBA MULTI-MEDIA DARI SUPABASE...
@@ -407,6 +451,7 @@ export function CompetitionsPage() {
           <button
             type="button"
             onClick={() => {
+              setCategoryFilter('ALL')
               setTierFilter('ALL')
               setOriginFilter('ALL')
               setShowFilteredOut(true)
@@ -419,8 +464,15 @@ export function CompetitionsPage() {
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
           {scoredCompetitions.map((item) => {
-            const { competition: comp, eligible, rejectReasons, mScore, matchPercentage, breakdown } =
-              item
+            const {
+              competition: comp,
+              category,
+              eligible,
+              rejectReasons,
+              mScore,
+              matchPercentage,
+              breakdown,
+            } = item
             const tierMeta = getTierMeta(comp.tier)
             const deadlineInfo = formatDeadlineDisplay(comp)
             const mediaSources = resolveMediaSources(comp)
@@ -449,6 +501,9 @@ export function CompetitionsPage() {
                         className={`font-mono-data rounded border px-2 py-0.5 text-[11px] font-semibold ${tierMeta.badgeClass}`}
                       >
                         {tierMeta.label}
+                      </span>
+                      <span className="font-mono-data rounded border border-[var(--border-ledger)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ink-secondary)]">
+                        {CATEGORY_LABELS[category]}
                       </span>
                       {comp.source_origin === 'supabase_live' && (
                         <span className="font-mono-data rounded border border-[var(--forest-border)] bg-white px-2 py-0.5 text-[10px] font-semibold text-[var(--forest-700)]">
@@ -493,7 +548,6 @@ export function CompetitionsPage() {
                     </div>
                   )}
 
-                  {/* Ringkasan Panduan */}
                   <dl className="mt-4 space-y-1.5 border-t border-[var(--border-ledger)] pt-3 text-xs">
                     <div className="flex gap-2">
                       <dt className="w-28 shrink-0 font-semibold text-[var(--ink-primary)]">Tema</dt>
@@ -525,7 +579,6 @@ export function CompetitionsPage() {
                     </div>
                   </dl>
 
-                  {/* Transparansi Skor M_score */}
                   <div className="mt-3 flex flex-wrap gap-2 font-mono-data text-[11px] text-[var(--ink-muted)]">
                     <span className="rounded border border-[var(--border-ledger)] bg-[var(--bg-canvas)] px-2 py-0.5">
                       B_klasemen: {breakdown.bKlasemen}x
@@ -538,7 +591,6 @@ export function CompetitionsPage() {
                     </span>
                   </div>
 
-                  {/* Sumber & Media Terdeteksi (Anti-Duplikat Multi-Platform) */}
                   <div className="mt-4 border-t border-[var(--border-ledger)] pt-3">
                     <p className="flex items-center gap-1.5 font-mono-data text-[11px] font-semibold text-[var(--ink-secondary)]">
                       <Globe className="h-3.5 w-3.5 text-[var(--forest-700)]" aria-hidden="true" />
@@ -561,7 +613,6 @@ export function CompetitionsPage() {
                   </div>
                 </div>
 
-                {/* Tombol Aksi */}
                 <div className="mt-5 flex flex-wrap gap-2 border-t border-[var(--border-ledger)] pt-4">
                   {eligible && (
                     <Link

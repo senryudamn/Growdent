@@ -14,6 +14,7 @@ import { useProfile } from '../../lib/profileContext'
 import { supabase } from '../../lib/supabase'
 import { buildGoogleCalendarUrl } from '../../lib/calendar'
 import { formatLearningStyle, formatReadinessLabel } from '../../lib/algorithms/profile'
+import { detectMajorCluster, getMajorClusterMeta } from '../../lib/algorithms/majorCluster'
 import { pickBestSeniorRoadmap, type MicroMission } from '../../lib/algorithms/growth'
 import { MEKATRONIKA_COURSES } from '../krs/curriculumData'
 import { SENIOR_ROADMAPS_DATA } from '../growthData'
@@ -35,18 +36,23 @@ interface YouTubeVideoItem {
   watchUrl: string
 }
 
-function readStudentCourseTags(): string[] {
+function readStudentCourseTags(studyProgram: string): string[] {
+  const clusterMeta = getMajorClusterMeta(studyProgram)
+  if (clusterMeta.cluster !== 'TEKNIK') {
+    return clusterMeta.defaultTags
+  }
+
   try {
     const raw = localStorage.getItem('growdent_krs_state_v1')
-    if (!raw) return ['elektronika', 'mikrokontroler', 'sensor', 'iot']
+    if (!raw) return clusterMeta.defaultTags
     const parsed = JSON.parse(raw) as { passedCodes?: string[]; plannedCodes?: string[] }
     const codes = new Set([...(parsed.passedCodes ?? []), ...(parsed.plannedCodes ?? [])])
     const tags = MEKATRONIKA_COURSES.filter((c) => codes.has(c.course_code)).flatMap(
       (c) => c.competency_tags,
     )
-    return tags.length > 0 ? tags : ['elektronika', 'mikrokontroler', 'sensor', 'iot']
+    return tags.length > 0 ? tags : clusterMeta.defaultTags
   } catch {
-    return ['elektronika', 'mikrokontroler', 'sensor', 'iot']
+    return clusterMeta.defaultTags
   }
 }
 
@@ -64,7 +70,7 @@ export function RoadmapPage() {
 
   const [activeMissionId, setActiveMissionId] = useState<string>('')
   const [proofUrl, setProofUrl] = useState('')
-  const [proofType, setProofType] = useState<VerifiedProof['proofType']>('GITHUB')
+  const [proofType, setProofType] = useState<VerifiedProof['proofType']>('GDRIVE')
   const [feedback, setFeedback] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -72,7 +78,14 @@ export function RoadmapPage() {
   const [loadingVideoId, setLoadingVideoId] = useState<string | null>(null)
   const [videoNotice, setVideoNotice] = useState<string | null>(null)
 
-  const studentTags = useMemo(() => readStudentCourseTags(), [])
+  const studyProgram = profile?.study_program ?? ''
+  const clusterMeta = useMemo(() => getMajorClusterMeta(studyProgram), [studyProgram])
+  const studentTags = useMemo(() => readStudentCourseTags(studyProgram), [studyProgram])
+
+  useEffect(() => {
+    const cluster = detectMajorCluster(studyProgram)
+    setProofType(cluster === 'TEKNIK' ? 'GITHUB' : 'GDRIVE')
+  }, [studyProgram])
 
   const matched = useMemo(() => {
     if (!profile) return null
@@ -91,7 +104,7 @@ export function RoadmapPage() {
   }, [matched, profile])
 
   useEffect(() => {
-    if (missions.length > 0 && !activeMissionId) {
+    if (missions.length > 0 && !missions.some((m) => m.id === activeMissionId)) {
       setActiveMissionId(missions[0].id)
     }
   }, [missions, activeMissionId])
@@ -103,7 +116,7 @@ export function RoadmapPage() {
   if (!profile || !matched) return null
 
   const activeMission = missions.find((m) => m.id === activeMissionId) ?? missions[0]
-  const verifiedCount = Object.keys(proofs).length
+  const verifiedCount = missions.filter((m) => Boolean(proofs[m.id])).length
 
   async function handleFetchYouTube(mission: MicroMission) {
     setLoadingVideoId(mission.id)
@@ -122,7 +135,9 @@ export function RoadmapPage() {
         message?: string
       }
       if (!data.items || data.items.length === 0) {
-        setVideoNotice(data.message || 'Belum ada video terambil dari YouTube API. Gunakan tautan pencarian langsung.')
+        setVideoNotice(
+          data.message || 'Belum ada video terambil dari YouTube API. Gunakan tautan pencarian langsung.',
+        )
         return
       }
       setVideosByMission((prev) => ({ ...prev, [mission.id]: data.items! }))
@@ -141,7 +156,9 @@ export function RoadmapPage() {
 
     const trimmed = proofUrl.trim()
     if (!/^https?:\/\/.+/i.test(trimmed)) {
-      setFormError('Masukkan tautan bukti valid berawalan https:// (GitHub, Google Drive, atau sertifikat).')
+      setFormError(
+        'Masukkan tautan bukti valid berawalan https:// (Google Drive, GitHub, atau sertifikat).',
+      )
       return
     }
 
@@ -202,27 +219,27 @@ export function RoadmapPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Modul 3 */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
-            MODUL 3 · REVERSE-GROWTH PATHFINDING & PROOF-OF-GROWTH
+            MODUL 3 · REVERSE-GROWTH PATHFINDING · {clusterMeta.label.toUpperCase()}
           </p>
           <h1 className="mt-1 text-2xl font-bold text-[var(--ink-primary)]">
             Hidden Curriculum & Peta Jalan Dinamis
           </h1>
           <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Menutup celah materi 16 pertemuan kelas terhadap kebutuhan industri dan kompetisi melalui
-            misi belajar mikro sesuai gaya belajar ({formatLearningStyle(profile.learning_style)}).
+            Disesuaikan untuk <strong>{profile.study_program}</strong> agar menutup celah materi
+            kelas terhadap standar lomba dan industri ({formatLearningStyle(profile.learning_style)}).
           </p>
         </div>
 
         <div className="font-mono-data shrink-0 rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] px-3.5 py-2 text-xs font-semibold text-[var(--forest-800)]">
-          Kesiapan: {formatReadinessLabel(profile.readiness_stage)} · {verifiedCount}/{missions.length} Misi
+          Kesiapan: {formatReadinessLabel(profile.readiness_stage)} · {verifiedCount}/{missions.length}{' '}
+          Misi
         </div>
       </div>
 
-      {/* Kartu Kecocokan Profil Senior (Weighted Cosine Similarity) */}
+      {/* Kartu Kecocokan Profil Senior */}
       <section className="ledger-panel p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -249,22 +266,28 @@ export function RoadmapPage() {
 
           <div className="grid grid-cols-3 gap-2.5 font-mono-data text-xs">
             <div className="rounded border border-[var(--border-ledger)] bg-[var(--bg-canvas)] px-3 py-2 text-center">
-              <p className="text-[10px] text-[var(--ink-muted)]">Matkul (w1 0.5)</p>
-              <p className="mt-0.5 font-bold text-[var(--forest-700)]">{matched.courseSim.toFixed(2)}</p>
+              <p className="text-[10px] text-[var(--ink-muted)]">Kompetensi (0.5)</p>
+              <p className="mt-0.5 font-bold text-[var(--forest-700)]">
+                {matched.courseSim.toFixed(2)}
+              </p>
             </div>
             <div className="rounded border border-[var(--border-ledger)] bg-[var(--bg-canvas)] px-3 py-2 text-center">
-              <p className="text-[10px] text-[var(--ink-muted)]">Bekal (w2 0.25)</p>
-              <p className="mt-0.5 font-bold text-[var(--forest-700)]">{matched.backgroundSim.toFixed(2)}</p>
+              <p className="text-[10px] text-[var(--ink-muted)]">Bekal (0.25)</p>
+              <p className="mt-0.5 font-bold text-[var(--forest-700)]">
+                {matched.backgroundSim.toFixed(2)}
+              </p>
             </div>
             <div className="rounded border border-[var(--border-ledger)] bg-[var(--bg-canvas)] px-3 py-2 text-center">
-              <p className="text-[10px] text-[var(--ink-muted)]">Sem (w3 0.25)</p>
-              <p className="mt-0.5 font-bold text-[var(--forest-700)]">{matched.semesterSim.toFixed(2)}</p>
+              <p className="text-[10px] text-[var(--ink-muted)]">Sem (0.25)</p>
+              <p className="mt-0.5 font-bold text-[var(--forest-700)]">
+                {matched.semesterSim.toFixed(2)}
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Split Workspace: Daftar Misi Kiri + Detail Modalitas & Unggah Proof Kanan */}
+      {/* Split Workspace */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-3 lg:col-span-5">
           <h2 className="text-sm font-bold text-[var(--ink-primary)]">
@@ -309,7 +332,6 @@ export function RoadmapPage() {
           })}
         </div>
 
-        {/* Panel Kanan: Kurasi Lintas Modalitas + Unggah Proof-of-Growth */}
         {activeMission && (
           <div className="space-y-5 lg:col-span-7">
             <section className="ledger-panel p-5 sm:p-6">
@@ -326,16 +348,14 @@ export function RoadmapPage() {
                   href={reminderCalUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-white px-3 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-white px-3 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
                 >
                   <Calendar className="h-3.5 w-3.5 text-[var(--forest-700)]" aria-hidden="true" />
                   Jadwalkan Misi
                 </a>
               </div>
 
-              {/* 3 Modalitas Belajar */}
               <div className="mt-5 space-y-4">
-                {/* 1. Visual & Auditori (YouTube Data API v3) */}
                 <div
                   className={`rounded-lg border p-4 ${
                     profile.learning_style === 'VISUAL' || profile.learning_style === 'AUDITORI'
@@ -352,7 +372,7 @@ export function RoadmapPage() {
                       type="button"
                       onClick={() => void handleFetchYouTube(activeMission)}
                       disabled={loadingVideoId === activeMission.id}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[var(--forest-700)] px-3 text-xs font-semibold text-white hover:bg-[var(--forest-800)] disabled:opacity-60"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--forest-700)] px-3 text-xs font-semibold text-white hover:bg-[var(--forest-800)] disabled:opacity-60"
                     >
                       <Search className="h-3.5 w-3.5" aria-hidden="true" />
                       {loadingVideoId === activeMission.id ? 'Mengkurasi...' : 'Muat Video Terkurasi'}
@@ -407,7 +427,6 @@ export function RoadmapPage() {
                   )}
                 </div>
 
-                {/* 2. Reading / Writing */}
                 <div
                   className={`rounded-lg border p-4 ${
                     profile.learning_style === 'READING'
@@ -417,7 +436,7 @@ export function RoadmapPage() {
                 >
                   <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink-primary)]">
                     <FileText className="h-4 w-4 text-[var(--forest-700)]" aria-hidden="true" />
-                    <span>Reading / Writing (Dokumentasi & Datasheet)</span>
+                    <span>Reading / Writing (Panduan & Referensi Resmi)</span>
                   </div>
                   <a
                     href={activeMission.reading_resource_url}
@@ -430,7 +449,6 @@ export function RoadmapPage() {
                   </a>
                 </div>
 
-                {/* 3. Kinestetik / Mini-Project */}
                 <div
                   className={`rounded-lg border p-4 ${
                     profile.learning_style === 'KINESTETIK'
@@ -440,7 +458,7 @@ export function RoadmapPage() {
                 >
                   <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink-primary)]">
                     <Wrench className="h-4 w-4 text-[var(--forest-700)]" aria-hidden="true" />
-                    <span>Kinestetik (Panduan Mini-Project Mandiri)</span>
+                    <span>Praktik Mandiri / Mini-Project</span>
                   </div>
                   <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
                     {activeMission.kinesthetic_task}
@@ -449,7 +467,6 @@ export function RoadmapPage() {
               </div>
             </section>
 
-            {/* Form Unggah Bukti Proof-of-Growth */}
             <form onSubmit={handleSubmitProof} className="ledger-panel p-5 sm:p-6">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -499,8 +516,8 @@ export function RoadmapPage() {
                     onChange={(e) => setProofType(e.target.value as VerifiedProof['proofType'])}
                     className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-xs text-[var(--ink-primary)]"
                   >
+                    <option value="GDRIVE">Dokumen / Karya Google Drive</option>
                     <option value="GITHUB">Repositori GitHub</option>
-                    <option value="GDRIVE">Laporan Google Drive</option>
                     <option value="CERTIFICATE">Tautan Sertifikat</option>
                     <option value="TEAM_VALIDATION">Validasi Ketua Tim</option>
                   </select>
@@ -515,7 +532,11 @@ export function RoadmapPage() {
                     required
                     value={proofUrl}
                     onChange={(e) => setProofUrl(e.target.value)}
-                    placeholder="https://github.com/username/proyek-sensor-esp32"
+                    placeholder={
+                      clusterMeta.cluster === 'TEKNIK'
+                        ? 'https://github.com/username/proyek-sensor'
+                        : 'https://docs.google.com/document/d/...'
+                    }
                     className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
                   />
                 </div>
