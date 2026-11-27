@@ -53,6 +53,79 @@ const ELEKTRO_MEKATRONIKA_HINTS = [
   'telekomunikasi',
 ]
 
+const EN_TOPIC_HINTS: Array<[RegExp, string]> = [
+  [/\bteknik sipil\b/gi, 'civil engineering'],
+  [/\bteknik mesin\b/gi, 'mechanical engineering'],
+  [/\bteknik elektro\b/gi, 'electrical engineering'],
+  [/\bteknik industri\b/gi, 'industrial engineering'],
+  [/\bteknik mekatronika\b/gi, 'mechatronics engineering'],
+  [/\bteknik informatika\b/gi, 'computer science'],
+  [/\bteknologi informasi\b/gi, 'information technology'],
+  [/\bkajian teks\b/gi, 'text analysis'],
+  [/\bwacana kritis\b/gi, 'critical discourse analysis'],
+  [/\bwacana\b/gi, 'discourse analysis'],
+  [/\bbahasa\b/gi, 'linguistics'],
+  [/\bsastra\b/gi, 'literature'],
+  [/\bkebudayaan\b/gi, 'cultural studies'],
+  [/\bpenulisan akademik\b/gi, 'academic writing'],
+  [/\bpenulisan esai ilmiah\b/gi, 'academic essay writing'],
+  [/\bliterasi kritis\b/gi, 'critical literacy'],
+  [/\bmetodologi penelitian\b/gi, 'research methodology'],
+  [/\bstatis tak tentu\b/gi, 'statically indeterminate'],
+  [/\banalisis struktur\b/gi, 'structural analysis'],
+  [/\bmekanika tanah\b/gi, 'soil mechanics'],
+  [/\bmekanika bahan\b/gi, 'mechanics of materials'],
+  [/\bmekanika teknik\b/gi, 'engineering mechanics'],
+  [/\bbeton bertulang\b/gi, 'reinforced concrete design'],
+  [/\brekayasa pondasi\b/gi, 'foundation engineering'],
+  [/\bhidrolika\b/gi, 'hydraulics engineering'],
+  [/\bmanajemen proyek konstruksi\b/gi, 'construction project management'],
+  [/\bmanajemen keuangan\b/gi, 'financial management'],
+  [/\bmanajemen pemasaran\b/gi, 'marketing management'],
+  [/\bmanajemen operasional\b/gi, 'operations management'],
+  [/\bmanajemen risiko\b/gi, 'risk management'],
+  [/\bmanajemen\b/gi, 'management'],
+  [/\bakuntansi biaya\b/gi, 'cost accounting'],
+  [/\bakuntansi\b/gi, 'accounting'],
+  [/\bekonomi mikro\b/gi, 'microeconomics'],
+  [/\bekonomi makro\b/gi, 'macroeconomics'],
+  [/\bekonomi\b/gi, 'economics'],
+  [/\bstatistika bisnis\b/gi, 'business statistics'],
+  [/\bstatistika\b/gi, 'statistics'],
+  [/\briset pemasaran\b/gi, 'marketing research'],
+  [/\bperilaku konsumen\b/gi, 'consumer behavior'],
+  [/\bkewirausahaan\b/gi, 'entrepreneurship'],
+  [/\bstudi kelayakan bisnis\b/gi, 'business feasibility study'],
+  [/\bbisnis\b/gi, 'business'],
+  [/\bbasis data\b/gi, 'database sql'],
+  [/\bstruktur data\b/gi, 'data structures'],
+  [/\balgoritma\b/gi, 'algorithms'],
+  [/\bpemrograman\b/gi, 'programming'],
+  [/\bkecerdasan buatan\b/gi, 'artificial intelligence'],
+  [/\brekayasa perangkat lunak\b/gi, 'software engineering'],
+  [/\bjaringan komputer\b/gi, 'computer networks'],
+  [/\bkeamanan informasi\b/gi, 'information security'],
+  [/\brangkaian listrik\b/gi, 'electric circuits'],
+  [/\belektronika\b/gi, 'electronics'],
+  [/\bsistem kendali\b/gi, 'control systems'],
+  [/\bmikrokontroler\b/gi, 'microcontroller'],
+  [/\botomasi industri\b/gi, 'industrial automation plc'],
+  [/\bsistem tertanam\b/gi, 'embedded systems'],
+  [/\bpendidikan\b/gi, 'education'],
+  [/\bpsikologi sosial\b/gi, 'social psychology'],
+  [/\bsosiologi\b/gi, 'sociology'],
+  [/\bkomunikasi\b/gi, 'communication'],
+  [/\bperancangan\b/gi, 'design'],
+  [/\bpemodelan\b/gi, 'modeling'],
+  [/\banalisis\b/gi, 'analysis'],
+  [/\bpraktikum\b/gi, 'lab'],
+  [/\bpraktik\b/gi, 'practical'],
+  [/\bdasar\b/gi, 'fundamentals'],
+  [/\bpengantar\b/gi, 'introduction'],
+  [/\blanjutan\b/gi, 'advanced'],
+  [/\b(dan|untuk|di|pada|tentang)\b/gi, ''],
+]
+
 export function readActiveKrsContext(studyProgram: string): ActiveKrsContext | null {
   try {
     const raw = localStorage.getItem(ACTIVE_KRS_CONTEXT_KEY)
@@ -121,6 +194,29 @@ function cleanQueryPhrase(text: string): string {
     .trim()
 }
 
+function toEnglishQueryHint(indonesianText: string, suffix = 'tutorial'): string {
+  let text = cleanQueryPhrase(indonesianText)
+  for (const [pattern, replacement] of EN_TOPIC_HINTS) {
+    text = text.replace(pattern, replacement)
+  }
+
+  const seen = new Set<string>()
+  const coreTokens: string[] = []
+  for (const tok of text.split(/\s+/).filter(Boolean)) {
+    const key = tok.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    coreTokens.push(tok)
+    if (coreTokens.length >= 6) break
+  }
+
+  const suffixTokens = suffix
+    .split(/\s+/)
+    .filter((tok) => tok && !seen.has(tok.toLowerCase()))
+
+  return [...coreTokens, ...suffixTokens].join(' ').trim()
+}
+
 function buildDomainAppliedEngineeringMissions(
   studyProgram: string,
   activeSemester: number,
@@ -133,7 +229,7 @@ function buildDomainAppliedEngineeringMissions(
       title: `Pemodelan Teknis & Validasi Perhitungan Inti (${studyProgram})`,
       skill_gap_label: `Celah Soal Teori Kelas vs Pemodelan Standar Industri ${cleanMajor}`,
       youtube_query: `tutorial pemodelan simulasi analisis ${cleanMajor}`,
-      youtube_query_en: `${cleanMajor} engineering analysis simulation tutorial`,
+      youtube_query_en: toEnglishQueryHint(cleanMajor, 'analysis simulation tutorial'),
       reading_resource_title: 'Panduan Pengembangan Kurikulum OBE UNY 2025',
       reading_resource_url: 'https://akademik.uny.ac.id/id/kurikulum-uny-2025',
       kinesthetic_task: `Susun 1 lembar kerja pemodelan/perhitungan teknis sesuai standar ${studyProgram} lengkap dengan uji sensitivitas parameter, lalu unggah tautan dokumentasinya.`,
@@ -147,7 +243,7 @@ function buildDomainAppliedEngineeringMissions(
       title: `Studi Kasus Rancangan & Karya Lomba Nasional (${studyProgram})`,
       skill_gap_label: 'Transisi Tugas Mata Kuliah Menjadi Portofolio Kompetisi Terukur',
       youtube_query: `cara menyusun karya lomba inovasi nasional ${cleanMajor}`,
-      youtube_query_en: `${cleanMajor} design competition case study portfolio`,
+      youtube_query_en: toEnglishQueryHint(cleanMajor, 'design case study'),
       reading_resource_title: 'Portal Resmi SIMBELMAWA Kemdiktisaintek',
       reading_resource_url: 'https://simbelmawa.kemdikbud.go.id',
       kinesthetic_task: `Rancang 1 solusi terapan khas ${studyProgram} yang siap diajukan ke kompetisi nasional atau PKM lengkap dengan analisis biaya, standar keselamatan, dan metrik kinerja.`,
@@ -485,7 +581,7 @@ function synthesizeFullByocMissions(params: {
       title: `Jembatan Praktik KRS (${c1.code}): Mini-Proyek ${c1.name}`,
       skill_gap_label: `Sinkronisasi Kurikulum BYOC ${profile.study_program} -> ${roleLabel}`,
       youtube_query: `tutorial praktik ${c1Clean} ${cleanMajor}`,
-      youtube_query_en: `${c1Clean} practical case study tutorial`,
+      youtube_query_en: toEnglishQueryHint(c1Clean, 'tutorial'),
       reading_resource_title: `Standar Kompetensi & Kurikulum OBE (${profile.study_program})`,
       reading_resource_url: 'https://akademik.uny.ac.id/id/kurikulum-uny-2025',
       kinesthetic_task: `Pilih 1 studi kasus nyata pada mata kuliah "${c1.name}" (${c1.code}), kerjakan simulasi/analisis teknisnya, lalu unggah tautan hasil kerja beserta refleksi kendala yang diselesaikan.`,
@@ -500,7 +596,7 @@ function synthesizeFullByocMissions(params: {
       title: `Pendalaman Kasus & Karya Lomba (${c2.code}): ${c2.name}`,
       skill_gap_label: `Transformasi Materi ${c2.code} ke Portofolio Kompetisi / PKM`,
       youtube_query: `studi kasus penerapan ${c2Clean} ${cleanMajor}`,
-      youtube_query_en: `${c2Clean} applied design competition example`,
+      youtube_query_en: toEnglishQueryHint(c2Clean, 'case study'),
       reading_resource_title: 'Portal Resmi SIMBELMAWA Kemdiktisaintek',
       reading_resource_url: 'https://simbelmawa.kemdikbud.go.id',
       kinesthetic_task: `Kembangkan rancangan terapan atau analisis komparatif berbasis "${c2.name}" (${c2.code}) yang menjawab 1 masalah nyata di lapangan, lengkap dengan metrik evaluasi atau estimasi kelayakan.`,
@@ -517,7 +613,7 @@ function synthesizeFullByocMissions(params: {
         : `Validasi Standar Teknis & Tinjauan Pustaka (${profile.study_program})`,
       skill_gap_label: `Menutup Celah Teori Kelas vs Standar Profesional & Riset ${cleanMajor}`,
       youtube_query: `metodologi analisis dan standar ${c3Clean} ${cleanMajor}`,
-      youtube_query_en: `${c3Clean} standard methodology analysis guide`,
+      youtube_query_en: toEnglishQueryHint(c3Clean, 'methodology guide'),
       reading_resource_title: 'Panduan Penulisan Ilmiah & Sitasi Zotero',
       reading_resource_url: 'https://www.zotero.org/support/',
       kinesthetic_task: c3
@@ -594,7 +690,7 @@ export function generateGoalDrivenRoadmap(params: {
       title: `Jembatan Praktik KRS (${focusCourse.code}): Mini-Proyek ${focusCourse.name}`,
       skill_gap_label: `Sinkronisasi Mata Kuliah Aktif ${profile.study_program} -> Target ${roleLabel}`,
       youtube_query: `tutorial praktik ${cleanName}`,
-      youtube_query_en: `${cleanName} practical project tutorial`,
+      youtube_query_en: toEnglishQueryHint(cleanName, 'tutorial'),
       reading_resource_title: `Referensi & Standar Akademik (${profile.study_program})`,
       reading_resource_url: 'https://akademik.uny.ac.id/id/kurikulum-uny-2025',
       kinesthetic_task: `Pilih 1 studi kasus nyata yang relevan dengan "${focusCourse.name}" (${focusCourse.code}) dan selesaikan keluaran praktis sesuai peran ${roleLabel}${
