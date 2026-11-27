@@ -9,9 +9,29 @@ export type ReadinessStage =
   | 'RESEARCH_INDUSTRY_SPECIALIST'
 export type TeamRole = 'HACKER' | 'RESEARCHER' | 'DESIGNER' | 'HUSTLER'
 
+export type MajorCluster =
+  | 'KOMPUTASI_IT'
+  | 'TEKNIK'
+  | 'EKONOMI_BISNIS'
+  | 'HUMANIORA_PENDIDIKAN'
+
+export type TargetOutputRole =
+  | 'SOFTWARE_AI'
+  | 'HARDWARE_IOT'
+  | 'UIUX_CREATIVE'
+  | 'BUSINESS_FOUNDER'
+  | 'ACADEMIC_RESEARCHER'
+  | 'EDUCATOR_EDTECH'
+
+export type AlignmentCategory =
+  | 'LINIER_KONSEPTUAL'
+  | 'LINIER_TERAPAN'
+  | 'LINTAS_KUANTITATIF'
+  | 'LINTAS_BRIDGING'
+
 export interface StateVectorSt {
-  c_acad: number // 0-100: Penguasaan Akademik
-  c_prac: number // 0-100: Kedalaman Praktikum Mandiri
+  c_acad: number // 0-100: Penguasaan Akademik / Keilmuan
+  c_prac: number // 0-100: Kedalaman Praktik / Proyek / Studi Kasus
   c_comp: number // 0-100: Portofolio Lomba & Riset
   c_collab: number // 0-100: Kolaborasi Lintas Jurusan
 }
@@ -22,6 +42,8 @@ export interface StudentProfile {
   email: string
   nim?: string
   study_program: string
+  major_cluster?: MajorCluster
+  target_output_role?: TargetOutputRole
   active_semester: number
   school_background: SchoolBackground
   baseline_level: BaselineLevel

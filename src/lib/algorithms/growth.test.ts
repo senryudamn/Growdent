@@ -16,12 +16,14 @@ import { SENIOR_ROADMAPS_DATA } from '../../features/growthData'
 describe('Modul 3, 4 & 5: Adaptasi Lintas Jurusan, Cosine Similarity, M_score & Team Matching', () => {
   it('mendeteksi rumpun jurusan dan peran default lomba secara akurat', () => {
     expect(detectMajorCluster('S1 Pendidikan Teknik Mekatronika')).toBe('TEKNIK')
+    expect(detectMajorCluster('S1 Teknologi Informasi')).toBe('KOMPUTASI_IT')
     expect(detectMajorCluster('S1 Manajemen')).toBe('EKONOMI_BISNIS')
     expect(detectMajorCluster('S1 Sastra Indonesia')).toBe('HUMANIORA_PENDIDIKAN')
 
     expect(getDefaultRoleForMajor('S1 Manajemen')).toBe('HUSTLER')
     expect(getDefaultRoleForMajor('S1 Sastra Indonesia')).toBe('RESEARCHER')
     expect(getDefaultRoleForMajor('S1 Desain Komunikasi Visual')).toBe('DESIGNER')
+    expect(getDefaultRoleForMajor('S1 Teknologi Informasi')).toBe('HACKER')
     expect(getDefaultRoleForMajor('S1 Pendidikan Teknik Mekatronika')).toBe('HACKER')
   })
 
@@ -29,6 +31,8 @@ describe('Modul 3, 4 & 5: Adaptasi Lintas Jurusan, Cosine Similarity, M_score & 
     const manajemenProfile = {
       ...DEMO_STUDENT_PROFILE,
       study_program: 'S1 Manajemen',
+      major_cluster: undefined,
+      target_output_role: undefined,
       school_background: 'SMA_NON_IPA' as const,
       baseline_level: 0 as const,
     }

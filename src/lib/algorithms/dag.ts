@@ -21,6 +21,16 @@ export interface EvaluatedCourseNode {
   blockReason: string | null
 }
 
+export interface AcadScoreBreakdown {
+  baseFloor: number
+  passedSksPoints: number
+  ipsPoints: number
+  validPlanBonus: number
+  penaltyPoints: number
+  totalScore: number
+  explanation: string
+}
+
 export interface KrsEvaluationSummary {
   cycleCheck: CycleCheckResult
   nodes: EvaluatedCourseNode[]
@@ -36,7 +46,35 @@ export interface KrsEvaluationSummary {
   labLoadLevel: LabLoadLevel
   labWarningMessage: string
   calculatedAcadScore: number
+  acadScoreBreakdown: AcadScoreBreakdown
 }
+
+const COMPETITION_PRIORITY_TAGS = new Set([
+  'iot',
+  'robotika',
+  'ai-ml',
+  'mikrokontroler',
+  'plc',
+  'pcb',
+  'riset',
+  'pkm',
+  'software',
+  'web',
+  'cloud',
+  'data',
+  'algoritma',
+  'business-case',
+  'businessplan',
+  'p2mw',
+  'wirausaha',
+  'keuangan',
+  'lkti',
+  'essay',
+  'lidm',
+  'kreatif',
+  'publikasi',
+  'kolaborasi',
+])
 
 /**
  * Menentukan batas SKS maksimal berdasarkan IPS semester sebelumnya (aturan umum S1).
@@ -145,7 +183,6 @@ export function evaluateCurriculumDag(params: {
   const hardViolations: string[] = []
   const softWarnings: string[] = []
 
-  // Hitung SKS lulus & rencana terlebih dahulu untuk validasi sisa SKS
   for (const c of courses) {
     if (passedSet.has(c.course_code)) passedSks += c.sks
     if (plannedSet.has(c.course_code)) {
@@ -216,18 +253,58 @@ export function evaluateCurriculumDag(params: {
   }
 
   let labLoadLevel: LabLoadLevel = 'AMAN'
-  let labWarningMessage = 'Komposisi teori dan praktikum laboratorium masih seimbang.'
+  let labWarningMessage = 'Komposisi teori dan praktikum/proyek masih seimbang.'
 
   if (intensiveLabCount >= 3 || labIntensityTotal >= 10) {
     labLoadLevel = 'OVERLOAD'
-    labWarningMessage = `Tumpukan praktikum berat terdeteksi (${intensiveLabCount} matkul lab intensif, skor beban ${labIntensityTotal}). Berisiko memicu bentrok jadwal lab dan kelelahan laporan.`
+    labWarningMessage = `Tumpukan beban praktik berat terdeteksi (${intensiveLabCount} matkul intensif, skor beban ${labIntensityTotal}). Berisiko memicu bentrok jadwal dan kelelahan tugas.`
   } else if (intensiveLabCount === 2 || labIntensityTotal >= 7) {
     labLoadLevel = 'WASPADA'
-    labWarningMessage = `Beban praktikum cukup padat (${intensiveLabCount} matkul lab intensif, skor beban ${labIntensityTotal}). Pastikan jadwal bengkel/lab tidak berimpitan.`
+    labWarningMessage = `Beban praktik cukup padat (${intensiveLabCount} matkul intensif, skor beban ${labIntensityTotal}). Pastikan manajemen waktu proyek tetap seimbang.`
   }
 
+  // Kalkulasi C-acad transparan: Dasar(15) + Progres SKS(0-50) + Penguasaan IPS(0-25) + Bonus Draf Valid(0-10) - Penalti
   const totalCurriculumSks = courses.reduce((sum, c) => sum + c.sks, 0) || 1
-  const calculatedAcadScore = Math.min(100, Math.round(20 + (passedSks / totalCurriculumSks) * 80))
+  const safeIps = Math.min(4, Math.max(0, lastIps))
+  const baseFloor = 15
+  const passedSksPoints = Math.round((passedSks / totalCurriculumSks) * 50)
+  const ipsPoints = Math.round((safeIps / 4) * 25)
+  const validPlanBonus =
+    plannedSks > 0 && hardViolations.length === 0
+      ? Math.min(10, Math.max(2, Math.round((plannedSks / Math.max(1, maxSks)) * 10)))
+      : 0
+  const penaltyPoints =
+    (hardViolations.length > 0 ? 8 : 0) + (labLoadLevel === 'OVERLOAD' ? 5 : 0)
+
+  const calculatedAcadScore = Math.max(
+    0,
+    Math.min(100, baseFloor + passedSksPoints + ipsPoints + validPlanBonus - penaltyPoints),
+  )
+
+  const explanationParts = [
+    `Dasar ${baseFloor}`,
+    `Progres SKS lulus +${passedSksPoints} (${passedSks}/${totalCurriculumSks} SKS)`,
+    `IPS ${safeIps.toFixed(2)} +${ipsPoints}`,
+  ]
+  if (validPlanBonus > 0) {
+    explanationParts.push(`Draf KRS valid (${plannedSks} SKS) +${validPlanBonus}`)
+  }
+  if (penaltyPoints > 0) {
+    const reasons: string[] = []
+    if (hardViolations.length > 0) reasons.push('pelanggaran prasyarat/SKS')
+    if (labLoadLevel === 'OVERLOAD') reasons.push('beban praktik OVERLOAD')
+    explanationParts.push(`Penalti -${penaltyPoints} (${reasons.join(' & ')})`)
+  }
+
+  const acadScoreBreakdown: AcadScoreBreakdown = {
+    baseFloor,
+    passedSksPoints,
+    ipsPoints,
+    validPlanBonus,
+    penaltyPoints,
+    totalScore: calculatedAcadScore,
+    explanation: explanationParts.join(' · '),
+  }
 
   return {
     cycleCheck,
@@ -244,12 +321,13 @@ export function evaluateCurriculumDag(params: {
     labLoadLevel,
     labWarningMessage,
     calculatedAcadScore,
+    acadScoreBreakdown,
   }
 }
 
 /**
  * Menyusun draf rekomendasi KRS semester depan secara otomatis (0% pelanggaran prasyarat keras & SKS)
- * sambil mempertimbangkan Critical Path, batas beban praktikum, dan bobot prioritas mahasiswa.
+ * sambil mempertimbangkan Critical Path, batas beban praktik, dan bobot prioritas mahasiswa.
  */
 export function recommendNextSemesterKrs(params: {
   courses: CourseItem[]
@@ -273,14 +351,12 @@ export function recommendNextSemesterKrs(params: {
 
   const available = evaluation.nodes.filter((n) => n.status === 'AVAILABLE')
 
-  // Skor prioritas per mata kuliah tersedia
   const scored = available.map((node) => {
     let score = 0
     if (node.course.is_critical_path) score += 50
     if (node.course.is_mandatory) score += 20
     score += node.unlocksCourses.length * 12
 
-    // Prioritaskan mata kuliah yang sesuai atau tertunda terhadap semester aktif
     const semDiff = node.course.ideal_semester - activeSemester
     if (semDiff <= 0) score += 25
     else if (semDiff === 1) score += 10
@@ -290,7 +366,7 @@ export function recommendNextSemesterKrs(params: {
 
     if (priority === 'SKILL_LOMBA') {
       const hasCompetitionTag = node.course.competency_tags.some((t) =>
-        ['iot', 'robotika', 'ai-ml', 'mikrokontroler', 'plc', 'pcb', 'riset', 'pkm'].includes(t),
+        COMPETITION_PRIORITY_TAGS.has(t.toLowerCase()),
       )
       if (hasCompetitionTag) score += 18
     } else if (priority === 'LULUS_CEPAT') {

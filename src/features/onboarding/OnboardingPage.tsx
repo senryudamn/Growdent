@@ -1,31 +1,42 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useProfile } from '../../lib/profileContext'
-import { getMajorClusterMeta } from '../../lib/algorithms/majorCluster'
+import {
+  detectMajorCluster,
+  getAxisLabelsForCluster,
+  getDefaultOutputRoleForMajor,
+  getMajorClusterMeta,
+  MAJOR_CLUSTER_OPTIONS,
+  TARGET_OUTPUT_ROLE_OPTIONS,
+} from '../../lib/algorithms/majorCluster'
 import {
   calibrateInitialStateVector,
   deriveBaselineLevel,
   deriveReadinessStage,
+  evaluatePriorKnowledgeAlignment,
   formatReadinessLabel,
-  getBaselineDescription,
 } from '../../lib/algorithms/profile'
 import type {
   KrsPriority,
   LearningStyle,
+  MajorCluster,
   SchoolBackground,
+  TargetOutputRole,
   TargetTrack,
 } from '../../types/growdent'
 
 const UNY_MAJOR_SUGGESTIONS = [
   'S1 Pendidikan Teknik Mekatronika',
+  'S1 Teknologi Informasi',
+  'S1 Pendidikan Teknik Informatika',
   'S1 Manajemen',
   'S1 Akuntansi',
   'S1 Sastra Indonesia',
   'S1 Pendidikan Bahasa Inggris',
   'S1 Desain Komunikasi Visual',
   'S1 Psikologi',
-  'S1 Teknologi Informasi',
   'S1 Ilmu Komunikasi',
+  'S1 Teknik Sipil',
   'S1 Biologi',
 ]
 
@@ -34,13 +45,21 @@ export function OnboardingPage() {
     useProfile()
   const navigate = useNavigate()
 
+  const initialMajor = profile?.study_program ?? 'S1 Pendidikan Teknik Mekatronika'
+  const initialCluster = profile?.major_cluster ?? detectMajorCluster(initialMajor)
+
   const [fullName, setFullName] = useState(
     profile?.is_demo ? '' : (profile?.full_name ?? ''),
   )
   const [nim, setNim] = useState(profile?.nim ?? '')
-  const [studyProgram, setStudyProgram] = useState(
-    profile?.study_program ?? 'S1 Pendidikan Teknik Mekatronika',
+  const [studyProgram, setStudyProgram] = useState(initialMajor)
+  const [majorCluster, setMajorCluster] = useState<MajorCluster>(initialCluster)
+  const [clusterManualOverride, setClusterManualOverride] = useState<boolean>(false)
+  const [targetOutputRole, setTargetOutputRole] = useState<TargetOutputRole>(
+    profile?.target_output_role ?? getDefaultOutputRoleForMajor(initialMajor, initialCluster),
   )
+  const [roleManualOverride, setRoleManualOverride] = useState<boolean>(false)
+
   const [activeSemester, setActiveSemester] = useState<number>(profile?.active_semester ?? 3)
   const [schoolBackground, setSchoolBackground] = useState<SchoolBackground>(
     profile?.school_background ?? 'SMA_IPA',
@@ -53,14 +72,40 @@ export function OnboardingPage() {
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
-  const clusterMeta = getMajorClusterMeta(studyProgram)
+  function handleStudyProgramChange(nextMajor: string) {
+    setStudyProgram(nextMajor)
+    const detected = detectMajorCluster(nextMajor)
+    if (!clusterManualOverride) {
+      setMajorCluster(detected)
+      if (!roleManualOverride) {
+        setTargetOutputRole(getDefaultOutputRoleForMajor(nextMajor, detected))
+      }
+    }
+  }
+
+  function handleClusterChange(nextCluster: MajorCluster) {
+    setMajorCluster(nextCluster)
+    setClusterManualOverride(true)
+    if (!roleManualOverride) {
+      setTargetOutputRole(getDefaultOutputRoleForMajor(studyProgram, nextCluster))
+    }
+  }
+
+  const clusterMeta = getMajorClusterMeta(studyProgram, majorCluster)
+  const axisLabels = getAxisLabelsForCluster(majorCluster)
   const baselineLevel = deriveBaselineLevel(schoolBackground)
-  const baselineInfo = getBaselineDescription(baselineLevel, studyProgram)
+  const alignmentInfo = evaluatePriorKnowledgeAlignment(
+    schoolBackground,
+    studyProgram,
+    majorCluster,
+  )
   const previewVector = calibrateInitialStateVector({
     active_semester: activeSemester,
     school_background: schoolBackground,
     target_track: targetTrack,
     krs_priority: krsPriority,
+    study_program: studyProgram,
+    major_cluster: majorCluster,
   })
   const previewReadiness = deriveReadinessStage(previewVector)
 
@@ -82,6 +127,8 @@ export function OnboardingPage() {
         email: profile && !profile.is_demo ? profile.email : 'mahasiswa@student.uny.ac.id',
         nim: nim.trim() || undefined,
         study_program: studyProgram.trim() || 'S1 Pendidikan Teknik Mekatronika',
+        major_cluster: majorCluster,
+        target_output_role: targetOutputRole,
         active_semester: activeSemester,
         school_background: schoolBackground,
         baseline_level: baselineLevel,
@@ -105,14 +152,21 @@ export function OnboardingPage() {
     navigate('/app')
   }
 
+  const axisValues = [
+    previewVector.c_acad,
+    previewVector.c_prac,
+    previewVector.c_comp,
+    previewVector.c_collab,
+  ]
+
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       <header className="border-b border-[var(--border-ledger)] bg-white">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link to="/" className="font-display text-lg font-extrabold text-[var(--forest-700)]">
             GROWDENT
           </Link>
-          <span className="font-mono-data text-xs text-[var(--ink-secondary)]">
+          <span className="font-mono-data truncate text-[11px] text-[var(--ink-secondary)] sm:text-xs">
             MODUL 1 · KALIBRASI PROFIL & VEKTOR St
           </span>
         </div>
@@ -124,8 +178,8 @@ export function OnboardingPage() {
           <div className="lg:col-span-7">
             <h1 className="text-2xl font-bold sm:text-3xl">Kalibrasi Kondisi Awal Mahasiswa</h1>
             <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-              Setiap mahasiswa berangkat dari bekal sekolah dan program studi yang berbeda.
-              Kalibrasi ini otomatis menyesuaikan graf KRS, misi belajar, dan radar lomba Anda.
+              Growdent menyelaraskan latar belakang sekolah dengan rumpun program studi dan target
+              peran Anda agar peta KRS, misi belajar, dan radar lomba relevan sejak hari pertama.
             </p>
 
             {/* Opsi Masuk Google OAuth & Demo Juri */}
@@ -194,15 +248,15 @@ export function OnboardingPage() {
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-2">
                   <label htmlFor="studyProgram" className="block text-sm font-semibold text-[var(--ink-primary)]">
-                    Program Studi (Semua Fakultas UNY)
+                    Program Studi (Semua Fakultas)
                   </label>
                   <input
                     id="studyProgram"
                     type="text"
                     list="uny-majors-list"
                     value={studyProgram}
-                    onChange={(e) => setStudyProgram(e.target.value)}
-                    placeholder="Ketik prodi, mis. S1 Manajemen / S1 Sastra Indonesia"
+                    onChange={(e) => handleStudyProgramChange(e.target.value)}
+                    placeholder="Ketik prodi, mis. S1 Teknologi Informasi / S1 Manajemen"
                     className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3.5 text-sm text-[var(--ink-primary)]"
                   />
                   <datalist id="uny-majors-list">
@@ -230,19 +284,65 @@ export function OnboardingPage() {
                 </div>
               </div>
 
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="majorCluster" className="block text-sm font-semibold text-[var(--ink-primary)]">
+                      Konfirmasi Rumpun Ilmu
+                    </label>
+                    <span className="font-mono-data text-[10px] text-[var(--forest-700)]">
+                      {clusterManualOverride ? 'Dipilih manual' : 'Otomatis'}
+                    </span>
+                  </div>
+                  <select
+                    id="majorCluster"
+                    value={majorCluster}
+                    onChange={(e) => handleClusterChange(e.target.value as MajorCluster)}
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
+                  >
+                    {MAJOR_CLUSTER_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="schoolBg" className="block text-sm font-semibold text-[var(--ink-primary)]">
+                    Asal Sekolah (Prior-Knowledge Alignment)
+                  </label>
+                  <select
+                    id="schoolBg"
+                    value={schoolBackground}
+                    onChange={(e) => setSchoolBackground(e.target.value as SchoolBackground)}
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
+                  >
+                    <option value="SMA_NON_IPA">SMA Non-IPA (IPS / Bahasa / Keagamaan)</option>
+                    <option value="SMA_IPA">SMA IPA / MA IPA</option>
+                    <option value="SMK_TEKNIK">SMK / Vokasi (Teknik, Bisnis, DKV, dll.)</option>
+                  </select>
+                </div>
+              </div>
+
               <div>
-                <label htmlFor="schoolBg" className="block text-sm font-semibold text-[var(--ink-primary)]">
-                  Asal Sekolah (Kalibrasi Baseline Leveling 0-2)
+                <label htmlFor="outputRole" className="block text-sm font-semibold text-[var(--ink-primary)]">
+                  Target Peran / Output Utama (Arah Hidden Curriculum)
                 </label>
                 <select
-                  id="schoolBg"
-                  value={schoolBackground}
-                  onChange={(e) => setSchoolBackground(e.target.value as SchoolBackground)}
+                  id="outputRole"
+                  value={targetOutputRole}
+                  onChange={(e) => {
+                    setTargetOutputRole(e.target.value as TargetOutputRole)
+                    setRoleManualOverride(true)
+                  }}
                   className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
                 >
-                  <option value="SMA_NON_IPA">SMA Non-IPA (IPS / Bahasa / Keagamaan) - Level 0</option>
-                  <option value="SMA_IPA">SMA IPA / MA IPA - Level 1</option>
-                  <option value="SMK_TEKNIK">SMK / Vokasi (Teknik, Bisnis, DKV, dll.) - Level 2</option>
+                  {TARGET_OUTPUT_ROLE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -307,27 +407,27 @@ export function OnboardingPage() {
             </form>
           </div>
 
-          {/* Kolom Kanan: Pratinjau Real-Time Vektor St & Bridging */}
+          {/* Kolom Kanan: Pratinjau Real-Time Prior-Knowledge Alignment & Vektor St */}
           <div className="lg:col-span-5">
             <div className="ledger-panel sticky top-20 p-5 sm:p-6">
               <p className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
-                HASIL KALIBRASI LANGSUNG
+                MATRIKS PRIOR-KNOWLEDGE ALIGNMENT
               </p>
               <p className="mt-1 font-mono-data text-[11px] text-[var(--ink-secondary)]">
-                {clusterMeta.label}
+                {clusterMeta.label} · Semester {activeSemester}
               </p>
               <h2 className="mt-2 text-lg font-bold text-[var(--ink-primary)]">
-                {baselineInfo.label}
+                {alignmentInfo.label}
               </h2>
               <p className="mt-1 text-xs font-semibold text-[var(--ochre-ink)]">
-                Fokus Bridging: {baselineInfo.focus}
+                Fokus Penguatan: {alignmentInfo.focus}
               </p>
               <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                {baselineInfo.bridgingNote}
+                {alignmentInfo.bridgingNote}
               </p>
 
               <div className="mt-5 border-t border-[var(--border-ledger)] pt-5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[var(--ink-secondary)]">
                     STUDENT STATE VECTOR (St)
                   </span>
@@ -337,37 +437,30 @@ export function OnboardingPage() {
                 </div>
 
                 <div className="mt-4 space-y-3.5">
-                  {[
-                    { code: 'C-acad', label: 'Penguasaan Akademik', val: previewVector.c_acad },
-                    {
-                      code: 'C-prac',
-                      label:
-                        clusterMeta.cluster === 'TEKNIK'
-                          ? 'Praktikum Mandiri'
-                          : 'Praktik & Proyek Mandiri',
-                      val: previewVector.c_prac,
-                    },
-                    { code: 'C-comp', label: 'Portofolio Lomba & Riset', val: previewVector.c_comp },
-                    { code: 'C-collab', label: 'Kolaborasi Lintas Jurusan', val: previewVector.c_collab },
-                  ].map((axis) => (
-                    <div key={axis.code}>
-                      <div className="flex items-center justify-between text-xs">
-                        <span>
-                          <strong className="font-mono-data text-[var(--forest-700)]">{axis.code}</strong>{' '}
-                          <span className="text-[var(--ink-secondary)]">{axis.label}</span>
-                        </span>
-                        <span className="font-mono-data font-semibold text-[var(--ink-primary)]">
-                          {axis.val}/100
-                        </span>
+                  {axisLabels.map((axis, idx) => {
+                    const val = axisValues[idx]
+                    return (
+                      <div key={axis.code}>
+                        <div className="flex items-center justify-between text-xs">
+                          <span>
+                            <strong className="font-mono-data text-[var(--forest-700)]">
+                              {axis.code}
+                            </strong>{' '}
+                            <span className="text-[var(--ink-secondary)]">{axis.fullLabel}</span>
+                          </span>
+                          <span className="font-mono-data font-semibold text-[var(--ink-primary)]">
+                            {val}/100
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                          <div
+                            className="h-full rounded-full bg-[var(--forest-700)] transition-all"
+                            style={{ width: `${val}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
-                        <div
-                          className="h-full rounded-full bg-[var(--forest-700)] transition-all"
-                          style={{ width: `${axis.val}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             </div>

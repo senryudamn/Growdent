@@ -6,16 +6,31 @@ import {
   recommendNextSemesterKrs,
 } from './dag'
 import {
+  EKONOMI_BISNIS_COURSES,
+  EKONOMI_BISNIS_PREREQUISITES,
+  HUMANIORA_PENDIDIKAN_COURSES,
+  HUMANIORA_PENDIDIKAN_PREREQUISITES,
+  KOMPUTASI_IT_COURSES,
+  KOMPUTASI_IT_PREREQUISITES,
   MEKATRONIKA_COURSES,
   MEKATRONIKA_PREREQUISITES,
 } from '../../features/krs/curriculumData'
 
-describe('Modul 2: Mesin DAG Kurikulum O(V+E) & Smart KRS Advisor', () => {
-  it('memastikan dataset Mekatronika UNY bebas siklus dependensi (valid DAG)', () => {
-    const result = detectCurriculumCycles(MEKATRONIKA_COURSES, MEKATRONIKA_PREREQUISITES)
-    expect(result.hasCycle).toBe(false)
-    expect(result.cycleNodes).toHaveLength(0)
-    expect(result.topologicalOrder).toHaveLength(MEKATRONIKA_COURSES.length)
+describe('Modul 2: Mesin DAG Kurikulum O(V+E), 4 Rumpun & Transparansi Skor C-acad', () => {
+  it('memastikan seluruh 4 dataset rumpun bebas siklus dependensi (valid DAG)', () => {
+    const datasets = [
+      { courses: MEKATRONIKA_COURSES, prereqs: MEKATRONIKA_PREREQUISITES },
+      { courses: KOMPUTASI_IT_COURSES, prereqs: KOMPUTASI_IT_PREREQUISITES },
+      { courses: EKONOMI_BISNIS_COURSES, prereqs: EKONOMI_BISNIS_PREREQUISITES },
+      { courses: HUMANIORA_PENDIDIKAN_COURSES, prereqs: HUMANIORA_PENDIDIKAN_PREREQUISITES },
+    ]
+
+    for (const ds of datasets) {
+      const result = detectCurriculumCycles(ds.courses, ds.prereqs)
+      expect(result.hasCycle).toBe(false)
+      expect(result.cycleNodes).toHaveLength(0)
+      expect(result.topologicalOrder).toHaveLength(ds.courses.length)
+    }
   })
 
   it('mendeteksi siklus tidak valid jika terdapat prasyarat saling mengunci', () => {
@@ -30,7 +45,6 @@ describe('Modul 2: Mesin DAG Kurikulum O(V+E) & Smart KRS Advisor', () => {
   })
 
   it('memblokir mata kuliah ketika prasyarat keras belum lulus tetapi meloloskan prasyarat lunak', () => {
-    // MKT6302 butuh HARD MKT6201 & MKT6203; MKT6204 hanya butuh SOFT MKT6103
     const summary = evaluateCurriculumDag({
       courses: MEKATRONIKA_COURSES,
       prerequisites: MEKATRONIKA_PREREQUISITES,
@@ -48,8 +62,10 @@ describe('Modul 2: Mesin DAG Kurikulum O(V+E) & Smart KRS Advisor', () => {
   })
 
   it('memicu peringatan dini OVERLOAD saat menumpuk 3 mata kuliah praktikum intensif', () => {
-    const passed = ['MKT6101', 'MKT6102', 'MKT6103', 'MKT6201', 'MKT6202', 'MKT6203', 'MKT6301', 'MKT6302', 'MKT6401']
-    // MKT6402 (lab 3), MKT6501 (lab 3), MKT6502 (lab 3)
+    const passed = [
+      'MKT6101', 'MKT6102', 'MKT6103', 'MKT6201', 'MKT6202',
+      'MKT6203', 'MKT6301', 'MKT6302', 'MKT6401',
+    ]
     const summary = evaluateCurriculumDag({
       courses: MEKATRONIKA_COURSES,
       prerequisites: MEKATRONIKA_PREREQUISITES,
@@ -61,6 +77,34 @@ describe('Modul 2: Mesin DAG Kurikulum O(V+E) & Smart KRS Advisor', () => {
 
     expect(summary.intensiveLabCount).toBe(3)
     expect(summary.labLoadLevel).toBe('OVERLOAD')
+    expect(summary.acadScoreBreakdown.penaltyPoints).toBe(5)
+  })
+
+  it('menaikkan skor C-acad secara transparan saat draf KRS valid (tidak turun misterius di S1 Manajemen)', () => {
+    const passedSem12 = EKONOMI_BISNIS_COURSES.filter((c) => c.ideal_semester <= 2).map(
+      (c) => c.course_code,
+    )
+    const noPlan = evaluateCurriculumDag({
+      courses: EKONOMI_BISNIS_COURSES,
+      prerequisites: EKONOMI_BISNIS_PREREQUISITES,
+      passedCodes: passedSem12,
+      plannedCodes: [],
+      lastIps: 3.35,
+      activeSemester: 3,
+    })
+    const withValidPlan = evaluateCurriculumDag({
+      courses: EKONOMI_BISNIS_COURSES,
+      prerequisites: EKONOMI_BISNIS_PREREQUISITES,
+      passedCodes: passedSem12,
+      plannedCodes: ['MNJ6301', 'MNJ6302', 'MNJ6303', 'MNJ6304'],
+      lastIps: 3.35,
+      activeSemester: 3,
+    })
+
+    expect(withValidPlan.hardViolations).toHaveLength(0)
+    expect(withValidPlan.calculatedAcadScore).toBeGreaterThan(noPlan.calculatedAcadScore)
+    expect(withValidPlan.calculatedAcadScore).toBeGreaterThanOrEqual(54)
+    expect(withValidPlan.acadScoreBreakdown.validPlanBonus).toBeGreaterThan(0)
   })
 
   it('menghasilkan rekomendasi KRS otomatis dengan 0% pelanggaran prasyarat keras dan batas SKS', () => {
@@ -69,7 +113,7 @@ describe('Modul 2: Mesin DAG Kurikulum O(V+E) & Smart KRS Advisor', () => {
       courses: MEKATRONIKA_COURSES,
       prerequisites: MEKATRONIKA_PREREQUISITES,
       passedCodes: passed,
-      lastIps: 2.75, // Batas maksimal 21 SKS
+      lastIps: 2.75,
       activeSemester: 3,
       priority: 'SEIMBANG',
     })

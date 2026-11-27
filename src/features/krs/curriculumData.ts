@@ -70,6 +70,78 @@ export const MEKATRONIKA_PREREQUISITES: CoursePrerequisite[] = [
   { course_code: 'MKT6801', prereq_code: 'MKT6602', rule_type: 'HARD', min_grade: 'C' },
 ]
 
+export const KOMPUTASI_IT_COURSES: CourseItem[] = [
+  { course_code: 'TIF6101', course_name: 'Matematika Diskrit & Logika Komputasi', sks: 3, ideal_semester: 1, theory_sks: 3, practicum_sks: 0, lab_intensity: 0, is_mandatory: true, is_critical_path: true, competency_tags: ['matematika', 'logika', 'algoritma'] },
+  { course_code: 'TIF6102', course_name: 'Algoritma & Pemrograman Dasar', sks: 3, ideal_semester: 1, theory_sks: 1, practicum_sks: 2, lab_intensity: 2, is_mandatory: true, is_critical_path: true, competency_tags: ['pemrograman', 'software', 'python'] },
+  { course_code: 'TIF6103', course_name: 'Arsitektur Komputer & Sistem Operasi Dasar', sks: 3, ideal_semester: 1, theory_sks: 2, practicum_sks: 1, lab_intensity: 1, is_mandatory: true, is_critical_path: false, competency_tags: ['sistem', 'linux', 'jaringan'] },
+  { course_code: 'TIF6104', course_name: 'Dasar Pengembangan Web & Antarmuka', sks: 2, ideal_semester: 1, theory_sks: 1, practicum_sks: 1, lab_intensity: 2, is_mandatory: true, is_critical_path: false, competency_tags: ['web', 'frontend', 'ui-ux'] },
+
+  { course_code: 'TIF6201', course_name: 'Struktur Data & Implementasi', sks: 3, ideal_semester: 2, theory_sks: 1, practicum_sks: 2, lab_intensity: 2, is_mandatory: true, is_critical_path: true, competency_tags: ['algoritma', 'pemrograman', 'software'] },
+  { course_code: 'TIF6202', course_name: 'Basis Data Relasional & SQL', sks: 3, ideal_semester: 2, theory_sks: 1, practicum_sks: 2, lab_intensity: 2, is_mandatory: true, is_critical_path: true, competency_tags: ['database', 'sql', 'backend'] },
+  { course_code: 'TIF6203', course_name: 'Statistika & Probabilitas Komputasi', sks: 3, ideal_semester: 2, theory_sks: 2, practicum_sks: 1, lab_intensity: 1, is_mandatory: true, is_critical_path: true, competency_tags: ['statistika', 'data', 'ai-ml'] },
+  { course_code: 'TIF6204', course_name: 'Pemrograman Berorientasi Objek', sks: 3, ideal_semester: 2, theory_sks: 1, practicum_sks: 2, lab_intensity: 2, is_mandatory: true, is_critical_path: true, competency_tags: ['pemrograman', 'software', 'oop'] },
+
+  { course_code: 'TIF6301', course_name: 'Pengembangan Web Full-Stack & REST API', sks: 3, ideal_semester: 3, theory_sks: 1, practicum_sks: 2, lab_intensity: 3, is_mandatory: true, is_critical_path: true, competency_tags: ['web', 'backend', 'cloud'] },
+  { course_code: 'TIF6302', course_name: 'Jaringan Komputer & Infrastruktur Cloud', sks: 3, ideal_semester: 3, theory_sks: 2, practicum_sks: 1, lab_intensity: 2, is_mandatory: true, is_critical_path: true, competency_tags: ['jaringan', 'cloud', 'devops'] },
+  { course_code: 'TIF6303', course_name: 'Analisis & Desain Algoritma', sks: 3, ideal_semester: 3, theory_sks: 3, practicum_sks: 0, lab_intensity: 0, is_mandatory: true, is_critical_path: true, competency_tags: ['algoritma', 'kompetisi', 'riset'] },
+  { course_code: 'TIF6304', course_name: 'Interaksi Manusia & Komputer (UI/UX)', sks: 2, ideal_semester: 3, theory_sks: 1, practicum_sks: 1, lab_intensity: 2, is_mandatory: true, is_critical_path: false, competency_tags: ['ui-ux', 'desain', 'kolaborasi'] },
+
+  { course_code: 'TIF6401', course_name: 'Rekayasa Perangkat Lunak & Agile', sks: 3, ideal_semester: 4, theory_sks: 1, practicum_sks: 2, lab_intensity: 3, is_mandatory: true, is_critical_path: true, competency_tags: ['software', 'kolaborasi', 'manajemen-proyek'] },
+  { course_code: 'TIF6402', course_name: 'Kecerdasan Buatan & Machine Learning', sks: 3, ideal_semester: 4, theory_sks: 1, practicum_sks: 2, lab_intensity: 3, is_mandatory: true, is_critical_path: true, competency_tags: ['ai-ml', 'data', 'python'] },
+  { course_code: 'TIF6403', course_name: 'Pengembangan Aplikasi Mobile Lintas Platform', sks: 3, ideal_semester: 4, theory_sks: 1, practicum_sks: 2, lab_intensity: 2, is_mandatory: false, is_critical_path: false, competency_tags: ['mobile', 'software', 'ui-ux'] },
+  { course_code: 'TIF6404', course_name: 'Keamanan Informasi & Kriptografi Terapan', sks: 3, ideal_semester: 4, theory_sks: 2, practicum_sks: 1, lab_intensity: 2, is_mandatory: true, is_critical_path: false, competency_tags: ['security', 'jaringan', 'backend'] },
+
+  { course_code: 'TIF6501', course_name: 'Pemrosesan Bahasa Alami & Generative AI', sks: 3, ideal_semester: 5, theory_sks: 1, practicum_sks: 2, lab_intensity: 3, is_mandatory: false, is_critical_path: false, competency_tags: ['ai-ml', 'nlp', 'rag'] },
+  { course_code: 'TIF6502', course_name: 'Arsitektur Cloud, CI/CD & DevOps', sks: 3, ideal_semester: 5, theory_sks: 1, practicum_sks: 2, lab_intensity: 3, is_mandatory: true, is_critical_path: true, competency_tags: ['cloud', 'devops', 'backend'] },
+  { course_code: 'TIF6503', course_name: 'Data Mining & Analitik Data Skala Besar', sks: 3, ideal_semester: 5, theory_sks: 1, practicum_sks: 2, lab_intensity: 2, is_mandatory: false, is_critical_path: false, competency_tags: ['data', 'ai-ml', 'riset'] },
+  { course_code: 'TIF6504', course_name: 'Metodologi Penelitian Informatika', sks: 2, ideal_semester: 5, theory_sks: 2, practicum_sks: 0, lab_intensity: 0, is_mandatory: true, is_critical_path: true, competency_tags: ['riset', 'publikasi', 'pkm'] },
+
+  { course_code: 'TIF6601', course_name: 'Pengujian & Penjaminan Mutu Perangkat Lunak', sks: 3, ideal_semester: 6, theory_sks: 1, practicum_sks: 2, lab_intensity: 2, is_mandatory: true, is_critical_path: false, competency_tags: ['software', 'testing', 'qa'] },
+  { course_code: 'TIF6602', course_name: 'Proyek Capstone Rekayasa Sistem Cerdas', sks: 4, ideal_semester: 6, theory_sks: 1, practicum_sks: 3, lab_intensity: 3, is_mandatory: true, is_critical_path: true, competency_tags: ['capstone', 'software', 'kolaborasi'] },
+
+  { course_code: 'TIF6701', course_name: 'Magang Industri / Rekognisi GEMASTIK & MBKM', sks: 4, ideal_semester: 7, theory_sks: 0, practicum_sks: 4, lab_intensity: 1, is_mandatory: true, is_critical_path: true, competency_tags: ['mbkm', 'industri', 'lomba'] },
+  { course_code: 'TIF6801', course_name: 'Tugas Akhir Skripsi (TAS)', sks: 6, ideal_semester: 8, theory_sks: 2, practicum_sks: 4, lab_intensity: 1, is_mandatory: true, is_critical_path: true, competency_tags: ['skripsi', 'riset', 'publikasi'] },
+]
+
+export const KOMPUTASI_IT_PREREQUISITES: CoursePrerequisite[] = [
+  { course_code: 'TIF6201', prereq_code: 'TIF6102', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6202', prereq_code: 'TIF6102', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6202', prereq_code: 'TIF6101', rule_type: 'SOFT', min_grade: 'C' },
+  { course_code: 'TIF6203', prereq_code: 'TIF6101', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6204', prereq_code: 'TIF6102', rule_type: 'HARD', min_grade: 'C' },
+
+  { course_code: 'TIF6301', prereq_code: 'TIF6202', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6301', prereq_code: 'TIF6104', rule_type: 'SOFT', min_grade: 'C' },
+  { course_code: 'TIF6302', prereq_code: 'TIF6103', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6303', prereq_code: 'TIF6201', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6303', prereq_code: 'TIF6101', rule_type: 'SOFT', min_grade: 'C' },
+  { course_code: 'TIF6304', prereq_code: 'TIF6104', rule_type: 'SOFT', min_grade: 'C' },
+
+  { course_code: 'TIF6401', prereq_code: 'TIF6204', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6401', prereq_code: 'TIF6202', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6402', prereq_code: 'TIF6201', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6402', prereq_code: 'TIF6203', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6403', prereq_code: 'TIF6204', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6403', prereq_code: 'TIF6301', rule_type: 'SOFT', min_grade: 'C' },
+  { course_code: 'TIF6404', prereq_code: 'TIF6302', rule_type: 'HARD', min_grade: 'C' },
+
+  { course_code: 'TIF6501', prereq_code: 'TIF6402', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6502', prereq_code: 'TIF6301', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6502', prereq_code: 'TIF6302', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6503', prereq_code: 'TIF6402', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6503', prereq_code: 'TIF6202', rule_type: 'SOFT', min_grade: 'C' },
+  { course_code: 'TIF6504', prereq_code: 'TIF6203', rule_type: 'HARD', min_grade: 'C' },
+
+  { course_code: 'TIF6601', prereq_code: 'TIF6401', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6602', prereq_code: 'TIF6401', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6602', prereq_code: 'TIF6502', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6602', prereq_code: 'TIF6402', rule_type: 'SOFT', min_grade: 'C' },
+
+  { course_code: 'TIF6701', prereq_code: 'TIF6602', rule_type: 'SOFT', min_grade: 'C' },
+  { course_code: 'TIF6801', prereq_code: 'TIF6504', rule_type: 'HARD', min_grade: 'C' },
+  { course_code: 'TIF6801', prereq_code: 'TIF6602', rule_type: 'HARD', min_grade: 'C' },
+]
+
 export const EKONOMI_BISNIS_COURSES: CourseItem[] = [
   { course_code: 'MNJ6101', course_name: 'Pengantar Manajemen & Bisnis', sks: 3, ideal_semester: 1, theory_sks: 3, practicum_sks: 0, lab_intensity: 0, is_mandatory: true, is_critical_path: true, competency_tags: ['manajemen', 'bisnis'] },
   { course_code: 'MNJ6102', course_name: 'Pengantar Akuntansi', sks: 3, ideal_semester: 1, theory_sks: 2, practicum_sks: 1, lab_intensity: 1, is_mandatory: true, is_critical_path: true, competency_tags: ['akuntansi', 'keuangan'] },
@@ -221,6 +293,16 @@ export interface CurriculumDatasetBundle {
 }
 
 export function getCurriculumDatasetForCluster(cluster: MajorCluster): CurriculumDatasetBundle {
+  if (cluster === 'KOMPUTASI_IT') {
+    return {
+      courses: KOMPUTASI_IT_COURSES,
+      prerequisites: KOMPUTASI_IT_PREREQUISITES,
+      datasetLabel: 'Kurikulum Adaptif Komputasi & TI',
+      defaultSelectedCode: 'TIF6301',
+      workloadLabel: 'BEBAN PRAKTIKUM & PROYEK KODE',
+      heavyBadgeLabel: 'Proyek Berat',
+    }
+  }
   if (cluster === 'EKONOMI_BISNIS') {
     return {
       courses: EKONOMI_BISNIS_COURSES,
@@ -244,7 +326,7 @@ export function getCurriculumDatasetForCluster(cluster: MajorCluster): Curriculu
   return {
     courses: MEKATRONIKA_COURSES,
     prerequisites: MEKATRONIKA_PREREQUISITES,
-    datasetLabel: 'Golden Dataset Mekatronika UNY',
+    datasetLabel: 'Terverifikasi Prodi · Mekatronika UNY',
     defaultSelectedCode: 'MKT6501',
     workloadLabel: 'BEBAN PRAKTIKUM LAB',
     heavyBadgeLabel: 'Lab Berat',

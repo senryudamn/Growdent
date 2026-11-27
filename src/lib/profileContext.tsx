@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
 import { DEMO_STUDENT_PROFILE, deriveReadinessStage } from './algorithms/profile'
+import { getDefaultOutputRoleForMajor, resolveMajorCluster } from './algorithms/majorCluster'
 import type { StateVectorSt, StudentProfile } from '../types/growdent'
 
 const STORAGE_KEY = 'growdent_profile_v1'
@@ -19,18 +20,35 @@ interface ProfileContextValue {
 
 const ProfileContext = createContext<ProfileContextValue | undefined>(undefined)
 
+function hydrateProfile(raw: StudentProfile): StudentProfile {
+  const cluster = resolveMajorCluster(raw.study_program, raw.major_cluster)
+  return {
+    ...raw,
+    major_cluster: cluster,
+    target_output_role:
+      raw.target_output_role ?? getDefaultOutputRoleForMajor(raw.study_program, cluster),
+    readiness_stage: deriveReadinessStage(raw.state_vector_st),
+  }
+}
+
 function readLocalProfile(): StudentProfile | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as StudentProfile) : null
+    if (!raw) return null
+    return hydrateProfile(JSON.parse(raw) as StudentProfile)
   } catch {
     return null
   }
 }
 
+function isLocalOnlyProfile(p: StudentProfile | null): boolean {
+  if (!p) return false
+  return Boolean(p.is_demo) || p.id.startsWith('local-')
+}
+
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<StudentProfile | null>(() => readLocalProfile())
-  const [loading, setLoading] = useState<boolean>(Boolean(supabase))
+  const [loading, setLoading] = useState<boolean>(() => Boolean(supabase) && !readLocalProfile())
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -48,6 +66,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
         const user = data.session?.user
         if (user && mounted) {
+          const localBefore = readLocalProfile()
           const { data: row } = await supabase!
             .from('users_profile')
             .select('*')
@@ -55,12 +74,16 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
             .maybeSingle()
 
           if (row && mounted) {
-            const loaded = row as StudentProfile
+            const loaded = hydrateProfile({
+              ...(row as StudentProfile),
+              major_cluster: localBefore?.major_cluster,
+              target_output_role: localBefore?.target_output_role,
+              is_demo: false,
+            })
             setProfile(loaded)
             localStorage.setItem(STORAGE_KEY, JSON.stringify(loaded))
           } else if (mounted) {
-            // Pengguna baru login Google tetapi belum menyelesaikan form kalibrasi Modul 1
-            const draft: StudentProfile = {
+            const draft = hydrateProfile({
               ...DEMO_STUDENT_PROFILE,
               id: user.id,
               full_name:
@@ -69,8 +92,15 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
                 'Mahasiswa UNY',
               email: user.email ?? '',
               is_demo: false,
-            }
+            })
             setProfile(draft)
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(draft))
+          }
+        } else if (mounted) {
+          // Pertahankan profil lokal atau demo saat membuka URL langsung tanpa login OAuth
+          const local = readLocalProfile()
+          if (local) {
+            setProfile(local)
           }
         }
       } catch (err) {
@@ -84,13 +114,16 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
     void loadSession()
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session?.user) {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
         const local = readLocalProfile()
-        if (!local?.is_demo) {
+        if (!isLocalOnlyProfile(local)) {
+          localStorage.removeItem(STORAGE_KEY)
           setProfile(null)
         }
-      } else {
+        return
+      }
+      if (session?.user) {
         void loadSession()
       }
     })
@@ -120,21 +153,19 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
   function activateDemoMode() {
     setError(null)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEMO_STUDENT_PROFILE))
-    setProfile(DEMO_STUDENT_PROFILE)
+    const demo = hydrateProfile(DEMO_STUDENT_PROFILE)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(demo))
+    setProfile(demo)
   }
 
   async function saveProfile(nextProfile: StudentProfile) {
     setError(null)
-    const normalized: StudentProfile = {
-      ...nextProfile,
-      readiness_stage: deriveReadinessStage(nextProfile.state_vector_st),
-    }
+    const normalized = hydrateProfile(nextProfile)
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized))
     setProfile(normalized)
 
-    if (supabase && !normalized.is_demo) {
+    if (supabase && !isLocalOnlyProfile(normalized)) {
       const { data: authData } = await supabase.auth.getUser()
       if (authData.user) {
         const { error: upsertErr } = await supabase.from('users_profile').upsert({

@@ -14,14 +14,19 @@ import {
 import { useProfile } from '../../lib/profileContext'
 import { supabase } from '../../lib/supabase'
 import { buildGoogleCalendarUrl } from '../../lib/calendar'
-import { getDefaultRoleForMajor, getMajorClusterMeta } from '../../lib/algorithms/majorCluster'
+import {
+  formatOutputRoleLabel,
+  getDefaultRoleForMajor,
+  getMajorClusterMeta,
+  resolveMajorCluster,
+} from '../../lib/algorithms/majorCluster'
+import { readActiveKrsContext } from '../../lib/algorithms/roadmapGenerator'
 import {
   computeCompetitionMScore,
   type CompetitionCategory,
   type CompetitionItem,
   type MediaSourceItem,
 } from '../../lib/algorithms/growth'
-import { MEKATRONIKA_COURSES } from '../krs/curriculumData'
 import { COMPETITIONS_CATALOG } from '../growthData'
 import type { LearningStyle, TeamRole } from '../../types/growdent'
 
@@ -62,6 +67,14 @@ interface SupabaseCompetitionRow {
   guidebook_url: string | null
   media_sources: MediaSourceItem[] | null
   last_synced_at: string | null
+}
+
+function normalizeTitleKey(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 function getTierMeta(tier: 1 | 2 | 3) {
@@ -181,10 +194,18 @@ function formatDeadlineDisplay(comp: CompetitionItem): { text: string; hasExactD
 export function CompetitionsPage() {
   const { profile } = useProfile()
   const studyProgram = profile?.study_program ?? ''
-  const clusterMeta = useMemo(() => getMajorClusterMeta(studyProgram), [studyProgram])
+  const cluster = useMemo(
+    () => resolveMajorCluster(studyProgram, profile?.major_cluster),
+    [studyProgram, profile?.major_cluster],
+  )
+  const clusterMeta = useMemo(
+    () => getMajorClusterMeta(studyProgram, cluster),
+    [studyProgram, cluster],
+  )
+  const activeKrsContext = useMemo(() => readActiveKrsContext(studyProgram), [studyProgram])
 
   const [selectedRole, setSelectedRole] = useState<TeamRole>(() =>
-    getDefaultRoleForMajor(studyProgram),
+    getDefaultRoleForMajor(studyProgram, cluster, profile?.target_output_role),
   )
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | CompetitionCategory>('ALL')
   const [tierFilter, setTierFilter] = useState<'ALL' | 1 | 2 | 3>('ALL')
@@ -196,10 +217,10 @@ export function CompetitionsPage() {
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
 
-  // Sinkronkan peran default tiap kali mahasiswa mengganti Program Studi di profil
+  // Sinkronkan peran default tiap kali prodi, rumpun, atau target peran berubah di profil
   useEffect(() => {
-    setSelectedRole(getDefaultRoleForMajor(studyProgram))
-  }, [studyProgram])
+    setSelectedRole(getDefaultRoleForMajor(studyProgram, cluster, profile?.target_output_role))
+  }, [studyProgram, cluster, profile?.target_output_role])
 
   useEffect(() => {
     if (!supabase) {
@@ -249,22 +270,11 @@ export function CompetitionsPage() {
   }, [reloadTick])
 
   const studentTags = useMemo(() => {
-    if (clusterMeta.cluster !== 'TEKNIK') {
-      return clusterMeta.defaultTags
+    if (activeKrsContext && activeKrsContext.tags.length > 0) {
+      return [...new Set([...activeKrsContext.tags, ...clusterMeta.defaultTags])]
     }
-    try {
-      const raw = localStorage.getItem('growdent_krs_state_v1')
-      if (!raw) return clusterMeta.defaultTags
-      const parsed = JSON.parse(raw) as { passedCodes?: string[]; plannedCodes?: string[] }
-      const set = new Set([...(parsed.passedCodes ?? []), ...(parsed.plannedCodes ?? [])])
-      const tags = MEKATRONIKA_COURSES.filter((c) => set.has(c.course_code)).flatMap(
-        (c) => c.competency_tags,
-      )
-      return tags.length > 0 ? tags : clusterMeta.defaultTags
-    } catch {
-      return clusterMeta.defaultTags
-    }
-  }, [clusterMeta])
+    return clusterMeta.defaultTags
+  }, [activeKrsContext, clusterMeta.defaultTags])
 
   const combinedCatalog = useMemo(() => {
     const curatedTagged: CompetitionItem[] = COMPETITIONS_CATALOG.map((c) => ({
@@ -275,10 +285,10 @@ export function CompetitionsPage() {
     if (originFilter === 'LIVE') return liveItems
     if (originFilter === 'CURATED') return curatedTagged
 
-    const seenTitle = new Set(liveItems.map((i) => i.title.toLowerCase().trim()))
+    const seenTitle = new Set(liveItems.map((i) => normalizeTitleKey(i.title)))
     const merged = [...liveItems]
     for (const item of curatedTagged) {
-      if (!seenTitle.has(item.title.toLowerCase().trim())) {
+      if (!seenTitle.has(normalizeTitleKey(item.title))) {
         merged.push(item)
       }
     }
@@ -306,9 +316,19 @@ export function CompetitionsPage() {
         const bSources = b.competition.media_sources?.length ?? 1
         return bSources - aSources
       })
-  }, [combinedCatalog, profile, selectedRole, studentTags, categoryFilter, tierFilter, showFilteredOut])
+  }, [
+    combinedCatalog,
+    profile,
+    selectedRole,
+    studentTags,
+    categoryFilter,
+    tierFilter,
+    showFilteredOut,
+  ])
 
   if (!profile) return null
+
+  const krsSyncedTagsCount = activeKrsContext?.tags.length ?? 0
 
   return (
     <div className="space-y-6">
@@ -321,13 +341,14 @@ export function CompetitionsPage() {
             Rekomendasi Kompetisi Berbasis M_score
           </h1>
           <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Dikalibrasi untuk <strong>{profile.study_program}</strong> dengan agregasi lomba lintas
-            media tanpa duplikat, filter bidang, dan Hard Constraint Filter.
+            Dikalibrasi untuk <strong>{profile.study_program}</strong> (Target:{' '}
+            <strong>{formatOutputRoleLabel(profile.target_output_role)}</strong>) dengan agregasi
+            lomba lintas media tanpa duplikat dan Hard Constraint Filter.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] px-3 font-mono-data text-xs font-semibold text-[var(--forest-800)]">
+          <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] px-3 font-mono-data text-xs font-semibold text-[var(--forest-800)]">
             <Database className="h-3.5 w-3.5" aria-hidden="true" />
             {loadingLive ? 'Menyinkronkan...' : `${liveItems.length} Live DB`}
           </span>
@@ -338,7 +359,10 @@ export function CompetitionsPage() {
             aria-label="Muat ulang daftar lomba dari Supabase"
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-white px-3 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loadingLive ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loadingLive ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
             Segarkan
           </button>
         </div>
@@ -427,16 +451,24 @@ export function CompetitionsPage() {
           </select>
         </div>
 
-        <div className="sm:col-span-2 lg:col-span-12">
-          <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">
+        <div className="flex flex-col gap-2 border-t border-[var(--border-ledger)] pt-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between lg:col-span-12">
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">
             <input
               type="checkbox"
               checked={showFilteredOut}
               onChange={(e) => setShowFilteredOut(e.target.checked)}
               className="h-4 w-4 accent-[var(--forest-700)]"
             />
-            <span>Tampilkan kompetisi yang gugur oleh Hard Constraint Filter (batas semester/prodi)</span>
+            <span>
+              Tampilkan kompetisi yang gugur oleh Hard Constraint Filter (batas semester/prodi)
+            </span>
           </label>
+
+          <p className="font-mono-data text-[11px] text-[var(--ink-muted)]">
+            {krsSyncedTagsCount > 0
+              ? `Sinkron KRS aktif (${krsSyncedTagsCount} tag matkul + rumpun ${clusterMeta.shortLabel})`
+              : `Tag bawaan rumpun ${clusterMeta.shortLabel} (${studentTags.length} tag)`}
+          </p>
         </div>
       </section>
 
@@ -587,7 +619,9 @@ export function CompetitionsPage() {
                       Sim_KRS_Role: {breakdown.simKrsRole}
                     </span>
                     <span className="rounded border border-[var(--border-ledger)] bg-[var(--bg-canvas)] px-2 py-0.5">
-                      {comp.requires_cross_major ? 'Bonus Linjur Aktif (1.0)' : 'Linjur Opsional (0.5)'}
+                      {comp.requires_cross_major
+                        ? 'Bonus Linjur Aktif (1.0)'
+                        : 'Linjur Opsional (0.5)'}
                     </span>
                   </div>
 

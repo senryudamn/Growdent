@@ -5,7 +5,7 @@ import type {
   TargetTrack,
   TeamRole,
 } from '../../types/growdent'
-import { detectMajorCluster, type MajorCluster } from './majorCluster'
+import { resolveMajorCluster, type MajorCluster } from './majorCluster'
 
 // -------------------- MODUL 3: HIDDEN CURRICULUM --------------------
 export interface MicroMission {
@@ -20,6 +20,9 @@ export interface MicroMission {
   axis_impact: 'c_acad' | 'c_prac' | 'c_comp' | 'c_collab'
   points: number
   required_for_levels?: Array<0 | 1 | 2>
+  youtube_query_en?: string
+  origin?: 'KRS_GAP' | 'ROLE_BANK' | 'SENIOR_BENCHMARK'
+  priority_reason?: string
 }
 
 export interface SeniorRoadmapProfile {
@@ -95,7 +98,10 @@ export function pickBestSeniorRoadmap(params: {
   studentTags: string[]
   seniors: SeniorRoadmapProfile[]
 }): SeniorMatchResult {
-  const userCluster = detectMajorCluster(params.profile.study_program)
+  const userCluster = resolveMajorCluster(
+    params.profile.study_program,
+    params.profile.major_cluster,
+  )
   const domainCompatible = params.seniors.filter(
     (s) => s.domain === userCluster || s.domain === 'ALL',
   )
