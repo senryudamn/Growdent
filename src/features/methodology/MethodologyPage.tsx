@@ -96,13 +96,15 @@ const SCOPE_MATRIX = [
     module: 'M2 · Smart KRS & DAG',
     semifinal:
       'Graf DAG O(V+E) 4 rumpun, BYOC Instant Paste/Upload .txt/.csv (Gemini JSON + fallback lokal anti-siklus), Inline DAG Editor, transparansi delta C-acad, dan ekspor Google Calendar DPA.',
-    finalDay: 'Parser PDF buku pedoman prodi langsung serta berbagi katalog kurikulum lintas prodi terverifikasi.',
+    finalDay:
+      'Parser PDF buku pedoman prodi langsung serta berbagi katalog kurikulum lintas prodi terverifikasi.',
   },
   {
     module: 'M3 · Hidden Curriculum',
     semifinal:
       'Generator misi Goal-Driven (Gap KRS BYOC + Target Peran + Sumbu Terlemah), kurasi YouTube API ID/EN + tombol Ganti Video, dan verifikasi bukti backend (/api/verify-proof + refleksi wajib).',
-    finalDay: 'Otomatisasi Adaptive Re-Routing real-time saat status kelulusan KRS berubah atau gagal prasyarat.',
+    finalDay:
+      'Otomatisasi Adaptive Re-Routing real-time saat status kelulusan KRS berubah atau gagal prasyarat.',
   },
   {
     module: 'M4 · Radar Lomba',
@@ -120,7 +122,8 @@ const SCOPE_MATRIX = [
     module: 'M6 · AI Campus Copilot',
     semifinal:
       'Cloud PDF Ingestion UNY (0 unduh lokal), Hybrid RAG pgvector + BM25 bersitasi halaman, Escalation Gate otomatis pada skor < 0.70.',
-    finalDay: 'Pengiriman tiket eskalasi terintegrasi dan dasbor analitik pertanyaan ter-eskalasi untuk DPA/Kaprodi.',
+    finalDay:
+      'Pengiriman tiket eskalasi terintegrasi dan dasbor analitik pertanyaan ter-eskalasi untuk DPA/Kaprodi.',
   },
 ] as const
 
@@ -137,21 +140,29 @@ export function MethodologyPage() {
     let mounted = true
     async function loadAuditStats() {
       try {
-        const [{ data: chunkRows }, { count: compCount }] = await Promise.all([
+        const [{ data: chunkRows }, { data: compRows }] = await Promise.all([
           supabase!
             .from('academic_docs_chunks')
             .select('doc_title, doc_category, source_url')
             .limit(2000),
           supabase!
             .from('competitions')
-            .select('id', { count: 'exact', head: true })
+            .select('id, registration_deadline')
             .eq('is_active', true),
         ])
 
         if (!mounted) return
 
-        if (typeof compCount === 'number') {
-          setLiveCompCount(compCount)
+        if (Array.isArray(compRows)) {
+          const nowMs = Date.now()
+          const activeValidCount = (
+            compRows as Array<{ id: string; registration_deadline: string | null }>
+          ).filter((row) => {
+            if (!row.registration_deadline) return true
+            const dl = new Date(row.registration_deadline).getTime()
+            return Number.isNaN(dl) || dl >= nowMs
+          }).length
+          setLiveCompCount(activeValidCount)
         }
 
         if (chunkRows) {
@@ -185,6 +196,10 @@ export function MethodologyPage() {
   }, [])
 
   const totalChunks = docs.reduce((acc, d) => acc + d.chunks, 0)
+  const pdfCount = docs.filter((d) => d.source_url.toLowerCase().includes('.pdf')).length
+  const webCount = docs.length - pdfCount
+  const sourceBreakdown =
+    webCount > 0 ? `${docs.length} Sumber (${pdfCount} PDF + ${webCount} Laman)` : `${pdfCount} PDF`
 
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
@@ -300,12 +315,12 @@ export function MethodologyPage() {
             <div className="flex flex-wrap items-center gap-3 font-mono-data text-xs font-semibold text-[var(--forest-700)]">
               <span className="inline-flex items-center gap-1.5">
                 <Database className="h-4 w-4" aria-hidden="true" />
-                {loading ? 'Memeriksa Supabase...' : `${docs.length} PDF · ${totalChunks} Chunks`}
+                {loading ? 'Memeriksa Supabase...' : `${sourceBreakdown} · ${totalChunks} Chunks`}
               </span>
               {liveCompCount !== null && (
                 <span className="inline-flex items-center gap-1.5 text-[var(--ochre-ink)]">
                   <Trophy className="h-4 w-4" aria-hidden="true" />
-                  {liveCompCount} Lomba Multi-Media Aktif
+                  {liveCompCount} Lomba Multi-Media Belum Lewat Tenggat
                 </span>
               )}
             </div>

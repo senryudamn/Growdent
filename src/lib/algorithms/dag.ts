@@ -327,7 +327,7 @@ export function evaluateCurriculumDag(params: {
 
 /**
  * Menyusun draf rekomendasi KRS semester depan secara otomatis (0% pelanggaran prasyarat keras & SKS)
- * sambil mempertimbangkan Critical Path, batas beban praktik, dan bobot prioritas mahasiswa.
+ * sambil mempertimbangkan horizon semester aktif, Critical Path, batas beban praktik, dan prioritas.
  */
 export function recommendNextSemesterKrs(params: {
   courses: CourseItem[]
@@ -349,7 +349,10 @@ export function recommendNextSemesterKrs(params: {
 
   if (evaluation.cycleCheck.hasCycle) return []
 
-  const available = evaluation.nodes.filter((n) => n.status === 'AVAILABLE')
+  const allAvailable = evaluation.nodes.filter((n) => n.status === 'AVAILABLE')
+  const horizonLimit = Math.min(8, Math.max(1, activeSemester) + 1)
+  const withinHorizon = allAvailable.filter((n) => n.course.ideal_semester <= horizonLimit)
+  const available = withinHorizon.length > 0 ? withinHorizon : allAvailable
 
   const scored = available.map((node) => {
     let score = 0
@@ -360,7 +363,7 @@ export function recommendNextSemesterKrs(params: {
     const semDiff = node.course.ideal_semester - activeSemester
     if (semDiff <= 0) score += 25
     else if (semDiff === 1) score += 10
-    else score -= semDiff * 8
+    else score -= semDiff * 14
 
     if (node.missingSoftPrereqs.length > 0) score -= 12
 

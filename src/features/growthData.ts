@@ -384,7 +384,7 @@ export const COMPETITIONS_CATALOG: CompetitionItem[] = [
   {
     id: 'lomba-khusus-akuntansi-test',
     title: 'National Accounting & Finance Case Challenge',
-    organizer: 'Himpunan Akuntansi & Manajemen Nasional',
+    organizer: 'Simulasi Uji Hard Filter (Contoh Prodi Akuntansi & Manajemen)',
     tier: 3,
     tier_weight: 1.0,
     min_semester: 3,
@@ -401,7 +401,7 @@ export const COMPETITIONS_CATALOG: CompetitionItem[] = [
       komposisi_tim: 'Khusus mahasiswa S1 Akuntansi atau Manajemen semester 3-8.',
       konversi_sks: 'Terbuka untuk prodi Akuntansi/Manajemen dan otomatis tersaring Hard Filter bagi prodi lain.',
     },
-    guidebook_url: 'https://akademik.uny.ac.id',
+    guidebook_url: 'https://pusatprestasinasional.kemdikbud.go.id',
   },
 ]
 

@@ -17,7 +17,11 @@ import {
 import { useProfile } from '../../lib/profileContext'
 import { supabase } from '../../lib/supabase'
 import { buildGoogleCalendarUrl } from '../../lib/calendar'
-import { getMajorClusterMeta, resolveMajorCluster, type MajorCluster } from '../../lib/algorithms/majorCluster'
+import {
+  getMajorClusterMeta,
+  resolveMajorCluster,
+  type MajorCluster,
+} from '../../lib/algorithms/majorCluster'
 import {
   evaluateCurriculumDag,
   recommendNextSemesterKrs,
@@ -144,7 +148,9 @@ export function KrsAdvisorPage() {
   const [newCourseCode, setNewCourseCode] = useState('')
   const [newCourseName, setNewCourseName] = useState('')
   const [newCourseSks, setNewCourseSks] = useState(3)
-  const [newCourseSemester, setNewCourseSemester] = useState(Math.min(8, Math.max(1, activeSemester)))
+  const [newCourseSemester, setNewCourseSemester] = useState(
+    Math.min(8, Math.max(1, activeSemester)),
+  )
   const [newCourseLab, setNewCourseLab] = useState<0 | 1 | 2 | 3>(1)
   const [newCoursePrereq, setNewCoursePrereq] = useState('')
   const [newCourseRule, setNewCourseRule] = useState<'HARD' | 'SOFT'>('HARD')
@@ -278,7 +284,17 @@ export function KrsAdvisorPage() {
         tags,
       }),
     )
-  }, [courses, passedCodes, plannedCodes, lastIps, storageKey, studyProgram, cluster, dataSource, activeSemester])
+  }, [
+    courses,
+    passedCodes,
+    plannedCodes,
+    lastIps,
+    storageKey,
+    studyProgram,
+    cluster,
+    dataSource,
+    activeSemester,
+  ])
 
   const evaluation = useMemo(
     () =>
@@ -676,10 +692,10 @@ export function KrsAdvisorPage() {
   const isCustomByoc = dataSource.startsWith('BYOC_')
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6">
       {/* Header Modul */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
               MODUL 2 · SMART KRS AGNOSTIC (BYOC + DAG O(V+E))
@@ -704,13 +720,13 @@ export function KrsAdvisorPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <button
             type="button"
             onClick={handleAutoRecommend}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--forest-700)] px-4 text-sm font-semibold text-white transition-colors hover:bg-[var(--forest-800)]"
           >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
             Susun Rekomendasi Aman
           </button>
           <a
@@ -719,16 +735,16 @@ export function KrsAdvisorPage() {
             rel="noreferrer"
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-white px-4 text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
           >
-            <Calendar className="h-4 w-4 text-[var(--forest-700)]" aria-hidden="true" />
+            <Calendar className="h-4 w-4 shrink-0 text-[var(--forest-700)]" aria-hidden="true" />
             Ekspor Jadwal DPA
           </a>
         </div>
       </div>
 
       {/* Bar 3 Jalur Kurikulum BYOC & Inline Editor */}
-      <section className="ledger-panel p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+      <section className="ledger-panel min-w-0 overflow-hidden p-4">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <p className="font-mono-data text-[11px] font-semibold text-[var(--forest-700)]">
               BRING YOUR OWN CURRICULUM (BYOC) · SEMUA JURUSAN
             </p>
@@ -740,7 +756,7 @@ export function KrsAdvisorPage() {
                   : `Sedang memakai template umum ${clusterMeta.shortLabel}. Tempel daftar matkul prodi ${studyProgram} agar prasyarat 100% sesuai SIAKAD Anda.`}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex shrink-0 flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setActiveToolPanel((p) => (p === 'BYOC' ? 'NONE' : 'BYOC'))}
@@ -750,7 +766,7 @@ export function KrsAdvisorPage() {
                   : 'border-[var(--forest-border)] bg-[var(--forest-100)] text-[var(--forest-800)] hover:bg-[var(--forest-700)] hover:text-white'
               }`}
             >
-              <FileUp className="h-4 w-4" aria-hidden="true" />
+              <FileUp className="h-4 w-4 shrink-0" aria-hidden="true" />
               Impor Kurikulum Prodi (BYOC)
             </button>
             <button
@@ -762,7 +778,7 @@ export function KrsAdvisorPage() {
                   : 'border-[var(--border-strong)] bg-white text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
               }`}
             >
-              <Wrench className="h-4 w-4" aria-hidden="true" />
+              <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
               Edit Graf Manual
             </button>
             {isCustomByoc && (
@@ -771,7 +787,7 @@ export function KrsAdvisorPage() {
                 onClick={handleResetToPreset}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-ledger)] bg-white px-3 text-xs font-medium text-[var(--danger-ink)] hover:bg-[var(--danger-bg)]"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Kembali ke Preset
               </button>
             )}
@@ -782,7 +798,7 @@ export function KrsAdvisorPage() {
         {activeToolPanel === 'BYOC' && (
           <form
             onSubmit={handleByocImport}
-            className="mt-4 space-y-3 border-t border-[var(--border-ledger)] pt-4"
+            className="mt-4 min-w-0 space-y-3 border-t border-[var(--border-ledger)] pt-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="byocTextarea" className="text-xs font-bold text-[var(--ink-primary)]">
@@ -800,7 +816,7 @@ export function KrsAdvisorPage() {
                   Muat Contoh Teknik Sipil
                 </button>
                 <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded border border-[var(--border-strong)] bg-white px-2.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]">
-                  <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  <FileUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Pilih Berkas .txt/.csv</span>
                   <input
                     type="file"
@@ -818,7 +834,7 @@ export function KrsAdvisorPage() {
               value={byocRawText}
               onChange={(e) => setByocRawText(e.target.value)}
               placeholder={`Contoh:\nSemester 1\nAKN101 | Pengantar Akuntansi | 3 SKS\nSemester 2\nAKN201 | Akuntansi Keuangan Menengah | 3 SKS | Prasyarat: AKN101`}
-              className="w-full rounded-lg border border-[var(--border-strong)] bg-white p-3 font-mono-data text-xs text-[var(--ink-primary)]"
+              className="w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white p-3 font-mono-data text-xs text-[var(--ink-primary)]"
             />
 
             {byocError && (
@@ -847,15 +863,18 @@ export function KrsAdvisorPage() {
         {activeToolPanel === 'EDITOR' && (
           <form
             onSubmit={handleAddCourseManual}
-            className="mt-4 space-y-3 border-t border-[var(--border-ledger)] pt-4"
+            className="mt-4 min-w-0 space-y-3 border-t border-[var(--border-ledger)] pt-4"
           >
             <p className="text-xs font-bold text-[var(--ink-primary)]">
-              Tambah Mata Kuliah Baru ke Graf DAG (Untuk ubah prasyarat/hapus simpul, klik mata kuliah
-              di graf lalu gunakan panel Inspektor Simpul di kanan)
+              Tambah Mata Kuliah Baru ke Graf DAG (Untuk ubah prasyarat/hapus simpul, klik mata
+              kuliah di graf lalu gunakan panel Inspektor Simpul di bawah/kanan)
             </p>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-              <div>
-                <label htmlFor="newCode" className="block text-xs font-semibold text-[var(--ink-secondary)]">
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+              <div className="min-w-0">
+                <label
+                  htmlFor="newCode"
+                  className="block text-xs font-semibold text-[var(--ink-secondary)]"
+                >
                   Kode Matkul
                 </label>
                 <input
@@ -865,11 +884,14 @@ export function KrsAdvisorPage() {
                   value={newCourseCode}
                   onChange={(e) => setNewCourseCode(e.target.value)}
                   placeholder="SIP1501"
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 font-mono-data text-xs"
+                  className="mt-1 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 font-mono-data text-xs"
                 />
               </div>
-              <div className="lg:col-span-2">
-                <label htmlFor="newName" className="block text-xs font-semibold text-[var(--ink-secondary)]">
+              <div className="min-w-0 lg:col-span-2">
+                <label
+                  htmlFor="newName"
+                  className="block text-xs font-semibold text-[var(--ink-secondary)]"
+                >
                   Nama Mata Kuliah
                 </label>
                 <input
@@ -879,18 +901,21 @@ export function KrsAdvisorPage() {
                   value={newCourseName}
                   onChange={(e) => setNewCourseName(e.target.value)}
                   placeholder="Contoh: Desain Jembatan & Infrastruktur"
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-xs"
+                  className="mt-1 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-xs"
                 />
               </div>
-              <div>
-                <label htmlFor="newSem" className="block text-xs font-semibold text-[var(--ink-secondary)]">
+              <div className="min-w-0">
+                <label
+                  htmlFor="newSem"
+                  className="block text-xs font-semibold text-[var(--ink-secondary)]"
+                >
                   Semester
                 </label>
                 <select
                   id="newSem"
                   value={newCourseSemester}
                   onChange={(e) => setNewCourseSemester(Number(e.target.value))}
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-2.5 text-xs"
+                  className="mt-1 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-2.5 text-xs"
                 >
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
                     <option key={s} value={s}>
@@ -899,15 +924,18 @@ export function KrsAdvisorPage() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label htmlFor="newSks" className="block text-xs font-semibold text-[var(--ink-secondary)]">
+              <div className="min-w-0">
+                <label
+                  htmlFor="newSks"
+                  className="block text-xs font-semibold text-[var(--ink-secondary)]"
+                >
                   SKS
                 </label>
                 <select
                   id="newSks"
                   value={newCourseSks}
                   onChange={(e) => setNewCourseSks(Number(e.target.value))}
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-2.5 text-xs"
+                  className="mt-1 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-2.5 text-xs"
                 >
                   {[1, 2, 3, 4, 6].map((n) => (
                     <option key={n} value={n}>
@@ -916,15 +944,18 @@ export function KrsAdvisorPage() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label htmlFor="newLab" className="block text-xs font-semibold text-[var(--ink-secondary)]">
+              <div className="min-w-0">
+                <label
+                  htmlFor="newLab"
+                  className="block text-xs font-semibold text-[var(--ink-secondary)]"
+                >
                   Beban Praktik
                 </label>
                 <select
                   id="newLab"
                   value={newCourseLab}
                   onChange={(e) => setNewCourseLab(Number(e.target.value) as 0 | 1 | 2 | 3)}
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-2.5 text-xs"
+                  className="mt-1 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-2.5 text-xs"
                 >
                   <option value={0}>0 · Teori Penuh</option>
                   <option value={1}>1 · Praktik Ringan</option>
@@ -934,16 +965,19 @@ export function KrsAdvisorPage() {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3 lg:items-end">
-              <div>
-                <label htmlFor="newPrereq" className="block text-xs font-semibold text-[var(--ink-secondary)]">
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 lg:items-end">
+              <div className="min-w-0">
+                <label
+                  htmlFor="newPrereq"
+                  className="block text-xs font-semibold text-[var(--ink-secondary)]"
+                >
                   Prasyarat Awal (Opsional)
                 </label>
                 <select
                   id="newPrereq"
                   value={newCoursePrereq}
                   onChange={(e) => setNewCoursePrereq(e.target.value)}
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-2.5 text-xs"
+                  className="mt-1 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-2.5 text-xs"
                 >
                   <option value="">Tanpa prasyarat</option>
                   {courses.map((c) => (
@@ -953,15 +987,18 @@ export function KrsAdvisorPage() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label htmlFor="newRule" className="block text-xs font-semibold text-[var(--ink-secondary)]">
+              <div className="min-w-0">
+                <label
+                  htmlFor="newRule"
+                  className="block text-xs font-semibold text-[var(--ink-secondary)]"
+                >
                   Jenis Prasyarat
                 </label>
                 <select
                   id="newRule"
                   value={newCourseRule}
                   onChange={(e) => setNewCourseRule(e.target.value as 'HARD' | 'SOFT')}
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-2.5 text-xs"
+                  className="mt-1 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-2.5 text-xs"
                 >
                   <option value="HARD">Prasyarat Keras (Wajib Lulus)</option>
                   <option value="SOFT">Prasyarat Lunak (Disarankan)</option>
@@ -969,9 +1006,9 @@ export function KrsAdvisorPage() {
               </div>
               <button
                 type="submit"
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[var(--forest-700)] px-4 text-xs font-semibold text-white hover:bg-[var(--forest-800)]"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--forest-700)] px-4 text-xs font-semibold text-white hover:bg-[var(--forest-800)]"
               >
-                <Plus className="h-4 w-4" aria-hidden="true" />
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Tambah Simpul ke Graf
               </button>
             </div>
@@ -1010,8 +1047,8 @@ export function KrsAdvisorPage() {
       )}
 
       {/* Panel Metrik & Kontrol Atas */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className="ledger-panel p-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="ledger-panel min-w-0 p-4">
           <label htmlFor="ipsInput" className="block font-mono-data text-xs text-[var(--ink-muted)]">
             IPS SEMESTER TERAKHIR
           </label>
@@ -1035,7 +1072,7 @@ export function KrsAdvisorPage() {
           </div>
         </div>
 
-        <div className="ledger-panel p-4">
+        <div className="ledger-panel min-w-0 p-4">
           <p className="font-mono-data text-xs text-[var(--ink-muted)]">KUOTA RENCANA KRS</p>
           <p className="mt-1.5 font-mono-data text-2xl font-bold text-[var(--forest-700)]">
             {evaluation.plannedSks}{' '}
@@ -1051,7 +1088,7 @@ export function KrsAdvisorPage() {
         </div>
 
         <div
-          className={`ledger-panel p-4 ${
+          className={`ledger-panel min-w-0 p-4 ${
             evaluation.labLoadLevel === 'OVERLOAD'
               ? 'border-[var(--danger-border)] bg-[var(--danger-bg)]'
               : evaluation.labLoadLevel === 'WASPADA'
@@ -1059,12 +1096,12 @@ export function KrsAdvisorPage() {
                 : ''
           }`}
         >
-          <div className="flex items-center justify-between">
-            <p className="font-mono-data text-xs text-[var(--ink-muted)]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate font-mono-data text-xs text-[var(--ink-muted)]">
               {localDataset.workloadLabel}
             </p>
             <span
-              className={`font-mono-data rounded px-2 py-0.5 text-xs font-semibold ${
+              className={`shrink-0 font-mono-data rounded px-2 py-0.5 text-xs font-semibold ${
                 evaluation.labLoadLevel === 'OVERLOAD'
                   ? 'bg-[var(--danger-ink)] text-white'
                   : evaluation.labLoadLevel === 'WASPADA'
@@ -1082,7 +1119,7 @@ export function KrsAdvisorPage() {
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">{workloadMessage}</p>
         </div>
 
-        <div className="ledger-panel p-4">
+        <div className="ledger-panel min-w-0 p-4">
           <p className="font-mono-data text-xs text-[var(--ink-muted)]">INTEGRITAS GRAF DAG</p>
           <p className="mt-1.5 font-mono-data text-lg font-bold text-[var(--forest-700)]">
             {evaluation.cycleCheck.hasCycle ? 'SIKLUS TERDETEKSI' : 'VALID (0 SIKLUS)'}
@@ -1098,7 +1135,7 @@ export function KrsAdvisorPage() {
       </div>
 
       {/* Bar Kontrol Mode Klik & Legenda */}
-      <div className="ledger-panel flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="ledger-panel flex min-w-0 flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div
           className="flex flex-wrap items-center gap-2"
           role="group"
@@ -1131,7 +1168,7 @@ export function KrsAdvisorPage() {
             onClick={handleResetBySemester}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-ledger)] bg-[var(--bg-canvas)] px-3.5 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Reset Status
           </button>
         </div>
@@ -1160,149 +1197,155 @@ export function KrsAdvisorPage() {
         </div>
       </div>
 
-      {/* Area Utama: Visualizer Graf Semester + Panel Inspektor Prasyarat */}
-      <div className="grid gap-6 xl:grid-cols-12">
-        <div className="xl:col-span-8">
+      {/* Area Utama: Visualizer Graf Semester (Scroll Internal di Desktop, Stack Vertikal di HP) + Inspektor Simpul */}
+      <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-8">
           {loadingData ? (
             <div className="ledger-panel p-8 text-center text-sm text-[var(--ink-secondary)]">
               Memuat struktur graf mata kuliah...
             </div>
           ) : (
-            <div className="overflow-x-auto pb-2">
-              <div className="grid min-w-[780px] grid-cols-4 gap-3">
-                {semesters.map(([semNum, semNodes]) => (
-                  <section
-                    key={semNum}
-                    aria-label={`Semester ${semNum}`}
-                    className="rounded-lg border border-[var(--border-ledger)] bg-white p-3"
-                  >
-                    <header className="mb-2.5 flex items-center justify-between border-b border-[var(--border-ledger)] pb-2">
-                      <h2 className="font-mono-data text-xs font-bold text-[var(--ink-primary)]">
-                        SEMESTER {semNum}
-                      </h2>
-                      <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">
-                        {semNodes.reduce((acc, n) => acc + n.course.sks, 0)} SKS
-                      </span>
-                    </header>
+            <div className="min-w-0 space-y-2">
+              <p className="hidden font-mono-data text-[11px] text-[var(--ink-muted)] md:block 2xl:hidden">
+                Geser horizontal di dalam area graf bila kolom semester tidak seluruhnya terlihat.
+              </p>
+              <div className="w-full max-w-full overflow-x-auto pb-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:min-w-[740px] md:grid-cols-4">
+                  {semesters.map(([semNum, semNodes]) => (
+                    <section
+                      key={semNum}
+                      aria-label={`Semester ${semNum}`}
+                      className="min-w-0 rounded-lg border border-[var(--border-ledger)] bg-white p-3"
+                    >
+                      <header className="mb-2.5 flex items-center justify-between gap-2 border-b border-[var(--border-ledger)] pb-2">
+                        <h2 className="font-mono-data text-xs font-bold text-[var(--ink-primary)]">
+                          SEMESTER {semNum}
+                        </h2>
+                        <span className="shrink-0 font-mono-data text-[11px] text-[var(--ink-muted)]">
+                          {semNodes.reduce((acc, n) => acc + n.course.sks, 0)} SKS
+                        </span>
+                      </header>
 
-                    <div className="space-y-2.5">
-                      {semNodes.length === 0 ? (
-                        <p className="py-4 text-center text-[11px] text-[var(--ink-muted)]">
-                          Kosong
-                        </p>
-                      ) : (
-                        semNodes.map((node) => {
-                          const code = node.course.course_code
-                          const isSelected = selectedNode?.course.course_code === code
-                          const isUpstream = upstreamSet.has(code)
-                          const isDownstream = downstreamSet.has(code)
+                      <div className="space-y-2.5">
+                        {semNodes.length === 0 ? (
+                          <p className="py-4 text-center text-[11px] text-[var(--ink-muted)]">
+                            Kosong
+                          </p>
+                        ) : (
+                          semNodes.map((node) => {
+                            const code = node.course.course_code
+                            const isSelected = selectedNode?.course.course_code === code
+                            const isUpstream = upstreamSet.has(code)
+                            const isDownstream = downstreamSet.has(code)
 
-                          let cardTone =
-                            'border-[var(--border-strong)] bg-white text-[var(--ink-primary)] hover:border-[var(--forest-700)]'
-                          if (node.status === 'PASSED') {
-                            cardTone =
-                              'border-[var(--forest-border)] bg-[var(--forest-100)] text-[var(--forest-800)]'
-                          } else if (node.status === 'PLANNED') {
-                            cardTone = 'border-[var(--forest-800)] bg-[var(--forest-700)] text-white'
-                          } else if (node.status === 'LOCKED') {
-                            cardTone =
-                              'border-[var(--border-ledger)] bg-[var(--bg-subtle)] text-[var(--ink-muted)]'
-                          }
+                            let cardTone =
+                              'border-[var(--border-strong)] bg-white text-[var(--ink-primary)] hover:border-[var(--forest-700)]'
+                            if (node.status === 'PASSED') {
+                              cardTone =
+                                'border-[var(--forest-border)] bg-[var(--forest-100)] text-[var(--forest-800)]'
+                            } else if (node.status === 'PLANNED') {
+                              cardTone =
+                                'border-[var(--forest-800)] bg-[var(--forest-700)] text-white'
+                            } else if (node.status === 'LOCKED') {
+                              cardTone =
+                                'border-[var(--border-ledger)] bg-[var(--bg-subtle)] text-[var(--ink-muted)]'
+                            }
 
-                          const ringClass = isSelected
-                            ? 'ring-2 ring-[var(--ink-primary)] ring-offset-1'
-                            : isUpstream
-                              ? 'ring-2 ring-[var(--ochre-600)]'
-                              : isDownstream
-                                ? 'ring-2 ring-[var(--forest-700)]'
-                                : ''
+                            const ringClass = isSelected
+                              ? 'ring-2 ring-[var(--ink-primary)] ring-offset-1'
+                              : isUpstream
+                                ? 'ring-2 ring-[var(--ochre-600)]'
+                                : isDownstream
+                                  ? 'ring-2 ring-[var(--forest-700)]'
+                                  : ''
 
-                          return (
-                            <button
-                              key={code}
-                              type="button"
-                              onClick={() => handleNodeClick(node)}
-                              className={`w-full rounded-lg border p-2.5 text-left transition-all ${cardTone} ${ringClass}`}
-                            >
-                              <div className="flex items-center justify-between gap-1 font-mono-data text-[11px]">
-                                <span className="font-semibold">{code}</span>
-                                <span>{node.course.sks} SKS</span>
-                              </div>
-                              <p className="mt-1 text-xs font-semibold leading-snug">
-                                {node.course.course_name}
-                              </p>
-                              <div className="mt-2 flex flex-wrap items-center gap-1">
-                                {node.status === 'PASSED' && (
-                                  <span className="inline-flex items-center gap-0.5 font-mono-data text-[10px]">
-                                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                                    Lulus
-                                  </span>
-                                )}
-                                {node.status === 'PLANNED' && (
-                                  <span className="inline-flex items-center gap-0.5 font-mono-data text-[10px] text-white">
-                                    <Layers className="h-3 w-3" aria-hidden="true" />
-                                    Dipilih
-                                  </span>
-                                )}
-                                {node.status === 'AVAILABLE' && (
-                                  <span className="inline-flex items-center gap-0.5 font-mono-data text-[10px] text-[var(--forest-700)]">
-                                    <Unlock className="h-3 w-3" aria-hidden="true" />
-                                    Tersedia
-                                  </span>
-                                )}
-                                {node.status === 'LOCKED' && (
-                                  <span className="inline-flex items-center gap-0.5 font-mono-data text-[10px]">
-                                    <Lock className="h-3 w-3" aria-hidden="true" />
-                                    Terkunci
-                                  </span>
-                                )}
+                            return (
+                              <button
+                                key={code}
+                                type="button"
+                                onClick={() => handleNodeClick(node)}
+                                className={`w-full rounded-lg border p-2.5 text-left transition-all ${cardTone} ${ringClass}`}
+                              >
+                                <div className="flex items-center justify-between gap-1 font-mono-data text-[11px]">
+                                  <span className="truncate font-semibold">{code}</span>
+                                  <span className="shrink-0">{node.course.sks} SKS</span>
+                                </div>
+                                <p className="mt-1 break-words text-xs font-semibold leading-snug">
+                                  {node.course.course_name}
+                                </p>
+                                <div className="mt-2 flex flex-wrap items-center gap-1">
+                                  {node.status === 'PASSED' && (
+                                    <span className="inline-flex items-center gap-0.5 font-mono-data text-[10px]">
+                                      <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                      Lulus
+                                    </span>
+                                  )}
+                                  {node.status === 'PLANNED' && (
+                                    <span className="inline-flex items-center gap-0.5 font-mono-data text-[10px] text-white">
+                                      <Layers className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                      Dipilih
+                                    </span>
+                                  )}
+                                  {node.status === 'AVAILABLE' && (
+                                    <span className="inline-flex items-center gap-0.5 font-mono-data text-[10px] text-[var(--forest-700)]">
+                                      <Unlock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                      Tersedia
+                                    </span>
+                                  )}
+                                  {node.status === 'LOCKED' && (
+                                    <span className="inline-flex items-center gap-0.5 font-mono-data text-[10px]">
+                                      <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                      Terkunci
+                                    </span>
+                                  )}
 
-                                {node.course.is_critical_path && (
-                                  <span
-                                    className={`rounded px-1.5 py-0.5 font-mono-data text-[10px] font-semibold ${
-                                      node.status === 'PLANNED'
-                                        ? 'bg-white/20 text-white'
-                                        : 'bg-[var(--ochre-100)] text-[var(--ochre-ink)]'
-                                    }`}
-                                  >
-                                    Kritis
-                                  </span>
-                                )}
-                                {node.course.lab_intensity >= 3 && (
-                                  <span
-                                    className={`rounded px-1.5 py-0.5 font-mono-data text-[10px] ${
-                                      node.status === 'PLANNED'
-                                        ? 'bg-white/20 text-white'
-                                        : 'border border-[var(--border-strong)] bg-white text-[var(--ink-secondary)]'
-                                    }`}
-                                  >
-                                    {localDataset.heavyBadgeLabel}
-                                  </span>
-                                )}
-                              </div>
-                            </button>
-                          )
-                        })
-                      )}
-                    </div>
-                  </section>
-                ))}
+                                  {node.course.is_critical_path && (
+                                    <span
+                                      className={`rounded px-1.5 py-0.5 font-mono-data text-[10px] font-semibold ${
+                                        node.status === 'PLANNED'
+                                          ? 'bg-white/20 text-white'
+                                          : 'bg-[var(--ochre-100)] text-[var(--ochre-ink)]'
+                                      }`}
+                                    >
+                                      Kritis
+                                    </span>
+                                  )}
+                                  {node.course.lab_intensity >= 3 && (
+                                    <span
+                                      className={`rounded px-1.5 py-0.5 font-mono-data text-[10px] ${
+                                        node.status === 'PLANNED'
+                                          ? 'bg-white/20 text-white'
+                                          : 'border border-[var(--border-strong)] bg-white text-[var(--ink-secondary)]'
+                                      }`}
+                                    >
+                                      {localDataset.heavyBadgeLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              </button>
+                            )
+                          })
+                        )}
+                      </div>
+                    </section>
+                  ))}
+                </div>
               </div>
             </div>
           )}
         </div>
 
-        {/* Panel Kanan: Inspektor Relasi DAG (dengan Inline Edge Editor) & Ringkasan Draf KRS */}
-        <aside className="space-y-4 xl:col-span-4">
+        {/* Panel Kanan (Stack di Bawah Graf pada < 1280px): Inspektor Simpul & Ringkasan Draf KRS */}
+        <aside className="min-w-0 space-y-4 xl:col-span-4">
           {selectedNode && (
-            <div className="ledger-panel p-5">
+            <div className="ledger-panel min-w-0 overflow-hidden p-5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
+                <span className="truncate font-mono-data text-xs font-semibold text-[var(--forest-700)]">
                   INSPEKTOR SIMPUL · {selectedNode.course.course_code}
                 </span>
-                <GitBranch className="h-4 w-4 text-[var(--ink-secondary)]" aria-hidden="true" />
+                <GitBranch className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" aria-hidden="true" />
               </div>
-              <h2 className="mt-1.5 text-base font-bold text-[var(--ink-primary)]">
+              <h2 className="mt-1.5 break-words text-base font-bold text-[var(--ink-primary)]">
                 {selectedNode.course.course_name}
               </h2>
               <p className="mt-1 font-mono-data text-xs text-[var(--ink-secondary)]">
@@ -1315,12 +1358,12 @@ export function KrsAdvisorPage() {
               {selectedNode.blockReason && (
                 <div className="mt-3 flex items-start gap-2 rounded-lg border border-[var(--ochre-border)] bg-[var(--ochre-100)] p-3 text-xs text-[var(--ochre-ink)]">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{selectedNode.blockReason}</span>
+                  <span className="min-w-0 break-words">{selectedNode.blockReason}</span>
                 </div>
               )}
 
               <div className="mt-4 space-y-3 border-t border-[var(--border-ledger)] pt-3 text-xs">
-                <div>
+                <div className="min-w-0">
                   <p className="font-semibold text-[var(--ink-primary)]">
                     Prasyarat Hulu (Ring Oranye di Graf):
                   </p>
@@ -1333,16 +1376,16 @@ export function KrsAdvisorPage() {
                       {selectedNode.hardPrereqs.map((code) => (
                         <li
                           key={code}
-                          className="flex items-center justify-between gap-2 font-mono-data text-[var(--ink-secondary)]"
+                          className="flex min-w-0 items-center justify-between gap-2 font-mono-data text-[var(--ink-secondary)]"
                         >
-                          <span className="truncate">
+                          <span className="min-w-0 flex-1 truncate">
                             [KERAS] {code}: {evaluation.nodeMap[code]?.course.course_name}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleRemovePrereqFromSelected(code)}
                             aria-label={`Hapus prasyarat ${code}`}
-                            className="shrink-0 rounded border border-[var(--border-ledger)] px-1.5 py-0.5 text-[10px] text-[var(--danger-ink)] hover:bg-[var(--danger-bg)]"
+                            className="shrink-0 rounded border border-[var(--border-ledger)] px-2 py-1 text-[10px] text-[var(--danger-ink)] hover:bg-[var(--danger-bg)]"
                           >
                             Lepas
                           </button>
@@ -1351,16 +1394,16 @@ export function KrsAdvisorPage() {
                       {selectedNode.softPrereqs.map((code) => (
                         <li
                           key={code}
-                          className="flex items-center justify-between gap-2 font-mono-data text-[var(--ink-muted)]"
+                          className="flex min-w-0 items-center justify-between gap-2 font-mono-data text-[var(--ink-muted)]"
                         >
-                          <span className="truncate">
+                          <span className="min-w-0 flex-1 truncate">
                             [LUNAK] {code}: {evaluation.nodeMap[code]?.course.course_name}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleRemovePrereqFromSelected(code)}
                             aria-label={`Hapus prasyarat ${code}`}
-                            className="shrink-0 rounded border border-[var(--border-ledger)] px-1.5 py-0.5 text-[10px] text-[var(--danger-ink)] hover:bg-[var(--danger-bg)]"
+                            className="shrink-0 rounded border border-[var(--border-ledger)] px-2 py-1 text-[10px] text-[var(--danger-ink)] hover:bg-[var(--danger-bg)]"
                           >
                             Lepas
                           </button>
@@ -1370,12 +1413,12 @@ export function KrsAdvisorPage() {
                   )}
 
                   {/* Kontrol Inline Tambah Prasyarat */}
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <div className="mt-2.5 flex min-w-0 flex-col gap-2 sm:flex-row">
                     <select
                       aria-label="Pilih mata kuliah prasyarat baru"
                       value={inspectorPrereqCode}
                       onChange={(e) => setInspectorPrereqCode(e.target.value)}
-                      className="min-h-[38px] min-w-0 flex-1 rounded border border-[var(--border-strong)] bg-white px-2 text-[11px]"
+                      className="min-h-[40px] w-full max-w-full min-w-0 flex-1 rounded border border-[var(--border-strong)] bg-white px-2 text-xs"
                     >
                       <option value="">+ Hubungkan prasyarat...</option>
                       {courses
@@ -1386,27 +1429,29 @@ export function KrsAdvisorPage() {
                           </option>
                         ))}
                     </select>
-                    <select
-                      aria-label="Tipe prasyarat"
-                      value={inspectorPrereqRule}
-                      onChange={(e) => setInspectorPrereqRule(e.target.value as 'HARD' | 'SOFT')}
-                      className="min-h-[38px] rounded border border-[var(--border-strong)] bg-white px-2 text-[11px]"
-                    >
-                      <option value="HARD">Keras</option>
-                      <option value="SOFT">Lunak</option>
-                    </select>
-                    <button
-                      type="button"
-                      disabled={!inspectorPrereqCode}
-                      onClick={handleAddPrereqToSelected}
-                      className="min-h-[38px] rounded bg-[var(--forest-700)] px-2.5 text-[11px] font-semibold text-white hover:bg-[var(--forest-800)] disabled:opacity-40"
-                    >
-                      Tambah
-                    </button>
+                    <div className="flex shrink-0 gap-1.5">
+                      <select
+                        aria-label="Tipe prasyarat"
+                        value={inspectorPrereqRule}
+                        onChange={(e) => setInspectorPrereqRule(e.target.value as 'HARD' | 'SOFT')}
+                        className="min-h-[40px] rounded border border-[var(--border-strong)] bg-white px-2 text-xs"
+                      >
+                        <option value="HARD">Keras</option>
+                        <option value="SOFT">Lunak</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={!inspectorPrereqCode}
+                        onClick={handleAddPrereqToSelected}
+                        className="min-h-[40px] rounded bg-[var(--forest-700)] px-3 text-xs font-semibold text-white hover:bg-[var(--forest-800)] disabled:opacity-40"
+                      >
+                        Tambah
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <p className="font-semibold text-[var(--ink-primary)]">
                     Membuka Mata Kuliah Hilir (Ring Hijau di Graf):
                   </p>
@@ -1417,7 +1462,10 @@ export function KrsAdvisorPage() {
                   ) : (
                     <ul className="mt-1 space-y-1">
                       {selectedNode.unlocksCourses.map((code) => (
-                        <li key={code} className="font-mono-data text-[var(--forest-700)]">
+                        <li
+                          key={code}
+                          className="truncate font-mono-data text-[var(--forest-700)]"
+                        >
                           {code}: {evaluation.nodeMap[code]?.course.course_name}
                         </li>
                       ))}
@@ -1430,9 +1478,9 @@ export function KrsAdvisorPage() {
                     <button
                       type="button"
                       onClick={handleDeleteSelectedCourse}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-[var(--danger-border)] bg-[var(--danger-bg)]/60 px-3 text-[11px] font-semibold text-[var(--danger-ink)] hover:bg-[var(--danger-bg)]"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded border border-[var(--danger-border)] bg-[var(--danger-bg)]/60 px-3 text-xs font-semibold text-[var(--danger-ink)] hover:bg-[var(--danger-bg)]"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       Hapus Simpul {selectedNode.course.course_code}
                     </button>
                   </div>
@@ -1442,10 +1490,10 @@ export function KrsAdvisorPage() {
           )}
 
           {/* Ringkasan Draf KRS & Transparansi Skor C-acad */}
-          <div className="ledger-panel p-5">
-            <div className="flex items-center justify-between">
+          <div className="ledger-panel min-w-0 overflow-hidden p-5">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-[var(--ink-primary)]">Draf Rencana KRS</h2>
-              <span className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
+              <span className="shrink-0 font-mono-data text-xs font-semibold text-[var(--forest-700)]">
                 {plannedCodes.length} Matkul · {evaluation.plannedSks} SKS
               </span>
             </div>
@@ -1453,7 +1501,7 @@ export function KrsAdvisorPage() {
             {plannedCodes.length === 0 ? (
               <p className="mt-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3.5 text-xs text-[var(--ink-secondary)]">
                 Belum ada mata kuliah dipilih. Klik mata kuliah berstatus <strong>Tersedia</strong>{' '}
-                pada graf di sebelah kiri, atau tekan tombol <strong>Susun Rekomendasi Aman</strong>.
+                pada graf, atau tekan tombol <strong>Susun Rekomendasi Aman</strong>.
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-[var(--border-ledger)] text-xs">
@@ -1461,8 +1509,8 @@ export function KrsAdvisorPage() {
                   const item = evaluation.nodeMap[code]?.course
                   if (!item) return null
                   return (
-                    <li key={code} className="flex items-center justify-between gap-2 py-2">
-                      <div className="min-w-0">
+                    <li key={code} className="flex min-w-0 items-center justify-between gap-2 py-2">
+                      <div className="min-w-0 flex-1">
                         <span className="font-mono-data font-semibold text-[var(--forest-700)]">
                           {item.course_code}
                         </span>
@@ -1500,7 +1548,7 @@ export function KrsAdvisorPage() {
 
             {/* Kotak Transparansi Perubahan Skor C-acad */}
             <div className="mt-4 rounded-lg border border-[var(--border-ledger)] bg-[var(--bg-canvas)] p-3 text-xs">
-              <div className="flex items-center justify-between gap-2 font-mono-data">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-mono-data">
                 <span className="font-semibold text-[var(--ink-primary)]">
                   PREDIKSI VEKTOR C-acad
                 </span>
@@ -1516,7 +1564,7 @@ export function KrsAdvisorPage() {
                   {currentAcad} {'->'} {predictedAcad}/100 ({acadDelta > 0 ? `+${acadDelta}` : acadDelta})
                 </span>
               </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+              <p className="mt-1.5 break-words text-[11px] leading-relaxed text-[var(--ink-secondary)]">
                 {evaluation.acadScoreBreakdown.explanation}
               </p>
             </div>

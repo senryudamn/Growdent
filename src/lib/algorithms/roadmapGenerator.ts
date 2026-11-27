@@ -34,11 +34,24 @@ export interface GoalDrivenRoadmapResult {
   roleLabel: string
   weakestAxis: WeakestAxisInfo
   krsContextUsed: boolean
+  isByocSynthesized: boolean
   krsCourseHighlights: string[]
   missions: MicroMission[]
 }
 
 const ACTIVE_KRS_CONTEXT_KEY = 'growdent_active_krs_context_v1'
+
+const ELEKTRO_MEKATRONIKA_HINTS = [
+  'mekatronika',
+  'elektro',
+  'elektronika',
+  'robotika',
+  'otomasi',
+  'instrumentasi',
+  'kendali',
+  'telkom',
+  'telekomunikasi',
+]
 
 export function readActiveKrsContext(studyProgram: string): ActiveKrsContext | null {
   try {
@@ -66,13 +79,97 @@ export function findWeakestAxis(profile: StudentProfile): WeakestAxisInfo {
     label: string
     score: number
   }> = [
-    { axis: 'c_acad', code: labels[0].code, label: labels[0].fullLabel, score: profile.state_vector_st.c_acad },
-    { axis: 'c_prac', code: labels[1].code, label: labels[1].fullLabel, score: profile.state_vector_st.c_prac },
-    { axis: 'c_comp', code: labels[2].code, label: labels[2].fullLabel, score: profile.state_vector_st.c_comp },
-    { axis: 'c_collab', code: labels[3].code, label: labels[3].fullLabel, score: profile.state_vector_st.c_collab },
+    {
+      axis: 'c_acad',
+      code: labels[0].code,
+      label: labels[0].fullLabel,
+      score: profile.state_vector_st.c_acad,
+    },
+    {
+      axis: 'c_prac',
+      code: labels[1].code,
+      label: labels[1].fullLabel,
+      score: profile.state_vector_st.c_prac,
+    },
+    {
+      axis: 'c_comp',
+      code: labels[2].code,
+      label: labels[2].fullLabel,
+      score: profile.state_vector_st.c_comp,
+    },
+    {
+      axis: 'c_collab',
+      code: labels[3].code,
+      label: labels[3].fullLabel,
+      score: profile.state_vector_st.c_collab,
+    },
   ]
   entries.sort((a, b) => a.score - b.score)
   return entries[0]
+}
+
+function isElektroOrMekatronikaMajor(studyProgram: string): boolean {
+  const lower = studyProgram.toLowerCase()
+  return ELEKTRO_MEKATRONIKA_HINTS.some((kw) => lower.includes(kw))
+}
+
+function cleanQueryPhrase(text: string): string {
+  return text
+    .replace(/&/g, 'dan')
+    .replace(/[^a-zA-Z0-9\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function buildDomainAppliedEngineeringMissions(
+  studyProgram: string,
+  activeSemester: number,
+): MicroMission[] {
+  const cleanMajor = cleanQueryPhrase(studyProgram.replace(/^s1\s+/i, ''))
+  return [
+    {
+      id: 'role-eng-sim-calc',
+      semester_target: Math.min(8, Math.max(2, activeSemester)),
+      title: `Pemodelan Teknis & Validasi Perhitungan Inti (${studyProgram})`,
+      skill_gap_label: `Celah Soal Teori Kelas vs Pemodelan Standar Industri ${cleanMajor}`,
+      youtube_query: `tutorial pemodelan simulasi analisis ${cleanMajor}`,
+      youtube_query_en: `${cleanMajor} engineering analysis simulation tutorial`,
+      reading_resource_title: 'Panduan Pengembangan Kurikulum OBE UNY 2025',
+      reading_resource_url: 'https://akademik.uny.ac.id/id/kurikulum-uny-2025',
+      kinesthetic_task: `Susun 1 lembar kerja pemodelan/perhitungan teknis sesuai standar ${studyProgram} lengkap dengan uji sensitivitas parameter, lalu unggah tautan dokumentasinya.`,
+      axis_impact: 'c_prac',
+      points: 10,
+      origin: 'ROLE_BANK',
+    },
+    {
+      id: 'role-eng-design-comp',
+      semester_target: Math.min(8, Math.max(3, activeSemester + 1)),
+      title: `Studi Kasus Rancangan & Karya Lomba Nasional (${studyProgram})`,
+      skill_gap_label: 'Transisi Tugas Mata Kuliah Menjadi Portofolio Kompetisi Terukur',
+      youtube_query: `cara menyusun karya lomba inovasi nasional ${cleanMajor}`,
+      youtube_query_en: `${cleanMajor} design competition case study portfolio`,
+      reading_resource_title: 'Portal Resmi SIMBELMAWA Kemdiktisaintek',
+      reading_resource_url: 'https://simbelmawa.kemdikbud.go.id',
+      kinesthetic_task: `Rancang 1 solusi terapan khas ${studyProgram} yang siap diajukan ke kompetisi nasional atau PKM lengkap dengan analisis biaya, standar keselamatan, dan metrik kinerja.`,
+      axis_impact: 'c_comp',
+      points: 12,
+      origin: 'ROLE_BANK',
+    },
+    {
+      id: 'role-eng-cross-collab',
+      semester_target: Math.min(8, Math.max(4, activeSemester + 1)),
+      title: `Kolaborasi Multidisiplin: Integrasi ${studyProgram} dengan Tim Lintas Fakultas`,
+      skill_gap_label: 'Komunikasi Spesifikasi Teknis dengan Tim Bisnis, Desain & TI',
+      youtube_query: `cara presentasi pitch deck proyek rekayasa dan pkm lintas jurusan`,
+      youtube_query_en: 'engineering multidisciplinary capstone pitch deck structure',
+      reading_resource_title: 'Pedoman Pembelajaran Luar Kampus & Rekognisi UNY',
+      reading_resource_url: 'https://akademik.uny.ac.id/id/pembelajaran-luar-kampus-dan-rekognisi',
+      kinesthetic_task: `Susun dokumen kolaborasi proyek (pembagian peran, jadwal kerja, dan ringkasan dampak proyek ${studyProgram}) bersama minimal 1 mahasiswa beda program studi.`,
+      axis_impact: 'c_collab',
+      points: 10,
+      origin: 'ROLE_BANK',
+    },
+  ]
 }
 
 const ROLE_MISSION_BANK: Record<TargetOutputRole, MicroMission[]> = {
@@ -149,7 +246,7 @@ const ROLE_MISSION_BANK: Record<TargetOutputRole, MicroMission[]> = {
       reading_resource_title: 'KiCad Official Documentation',
       reading_resource_url: 'https://docs.kicad.org/',
       kinesthetic_task:
-        'Rancang skematik dan layout PCB 2-layer bebas DRC error (atau model CAD mekanik/struktur) lalu unggah berkas desain ke repositori atau Google Drive.',
+        'Rancang skematik dan layout PCB 2-layer bebas DRC error (atau model CAD mekanik) lalu unggah berkas desain ke repositori atau Google Drive.',
       axis_impact: 'c_comp',
       points: 12,
       origin: 'ROLE_BANK',
@@ -360,6 +457,95 @@ const ROLE_MISSION_BANK: Record<TargetOutputRole, MicroMission[]> = {
   ],
 }
 
+function synthesizeFullByocMissions(params: {
+  profile: StudentProfile
+  krsContext: ActiveKrsContext
+  weakestAxis: WeakestAxisInfo
+  roleLabel: string
+}): MicroMission[] {
+  const { profile, krsContext, weakestAxis, roleLabel } = params
+  const courses = krsContext.upcomingCourses
+  const c1 = courses[0]
+  const c2 = courses[1] ?? c1
+  const c3 = courses[2]
+  const cleanMajor = cleanQueryPhrase(profile.study_program.replace(/^s1\s+/i, ''))
+
+  const secondaryAxes: Array<keyof StateVectorSt> = ['c_prac', 'c_comp', 'c_acad', 'c_collab'].filter(
+    (ax) => ax !== weakestAxis.axis,
+  ) as Array<keyof StateVectorSt>
+
+  const c1Clean = cleanQueryPhrase(c1.name)
+  const c2Clean = cleanQueryPhrase(c2.name)
+  const c3Clean = c3 ? cleanQueryPhrase(c3.name) : cleanMajor
+
+  return [
+    {
+      id: `byoc-m1-${c1.code.toLowerCase()}`,
+      semester_target: c1.semester,
+      title: `Jembatan Praktik KRS (${c1.code}): Mini-Proyek ${c1.name}`,
+      skill_gap_label: `Sinkronisasi Kurikulum BYOC ${profile.study_program} -> ${roleLabel}`,
+      youtube_query: `tutorial praktik ${c1Clean} ${cleanMajor}`,
+      youtube_query_en: `${c1Clean} practical case study tutorial`,
+      reading_resource_title: `Standar Kompetensi & Kurikulum OBE (${profile.study_program})`,
+      reading_resource_url: 'https://akademik.uny.ac.id/id/kurikulum-uny-2025',
+      kinesthetic_task: `Pilih 1 studi kasus nyata pada mata kuliah "${c1.name}" (${c1.code}), kerjakan simulasi/analisis teknisnya, lalu unggah tautan hasil kerja beserta refleksi kendala yang diselesaikan.`,
+      axis_impact: weakestAxis.axis,
+      points: 10,
+      origin: 'KRS_GAP',
+      priority_reason: `Prioritas utama: menutup gap mata kuliah BYOC (${c1.code}) sekaligus mendongkrak sumbu terlemah ${weakestAxis.code} (${weakestAxis.score}/100).`,
+    },
+    {
+      id: `byoc-m2-${c2.code.toLowerCase()}`,
+      semester_target: c2.semester,
+      title: `Pendalaman Kasus & Karya Lomba (${c2.code}): ${c2.name}`,
+      skill_gap_label: `Transformasi Materi ${c2.code} ke Portofolio Kompetisi / PKM`,
+      youtube_query: `studi kasus penerapan ${c2Clean} ${cleanMajor}`,
+      youtube_query_en: `${c2Clean} applied design competition example`,
+      reading_resource_title: 'Portal Resmi SIMBELMAWA Kemdiktisaintek',
+      reading_resource_url: 'https://simbelmawa.kemdikbud.go.id',
+      kinesthetic_task: `Kembangkan rancangan terapan atau analisis komparatif berbasis "${c2.name}" (${c2.code}) yang menjawab 1 masalah nyata di lapangan, lengkap dengan metrik evaluasi atau estimasi kelayakan.`,
+      axis_impact: secondaryAxes[0],
+      points: 10,
+      origin: 'KRS_GAP',
+      priority_reason: `Disintesis dari mata kuliah BYOC semester ${c2.semester} agar relevan dengan prodi ${profile.study_program}.`,
+    },
+    {
+      id: `byoc-m3-${c3 ? c3.code.toLowerCase() : 'validasi'}`,
+      semester_target: c3 ? c3.semester : Math.min(8, profile.active_semester + 1),
+      title: c3
+        ? `Validasi Standar & Metodologi (${c3.code}): ${c3.name}`
+        : `Validasi Standar Teknis & Tinjauan Pustaka (${profile.study_program})`,
+      skill_gap_label: `Menutup Celah Teori Kelas vs Standar Profesional & Riset ${cleanMajor}`,
+      youtube_query: `metodologi analisis dan standar ${c3Clean} ${cleanMajor}`,
+      youtube_query_en: `${c3Clean} standard methodology analysis guide`,
+      reading_resource_title: 'Panduan Penulisan Ilmiah & Sitasi Zotero',
+      reading_resource_url: 'https://www.zotero.org/support/',
+      kinesthetic_task: c3
+        ? `Susun lembar verifikasi standar/metode dan rangkuman 5 referensi ilmiah terkini yang mendukung "${c3.name}" (${c3.code}) di dokumen publik.`
+        : `Rangkum 5 referensi standar industri atau jurnal terkini di bidang ${profile.study_program} dalam matriks perbandingan terstruktur.`,
+      axis_impact: secondaryAxes[1],
+      points: 10,
+      origin: 'KRS_GAP',
+    },
+    {
+      id: `byoc-m4-collab-${c1.code.toLowerCase()}`,
+      semester_target: Math.min(8, profile.active_semester + 1),
+      title: `Kolaborasi Lintas Fakultas: Integrasi ${c1.name} dalam Tim Lomba`,
+      skill_gap_label: `Sinergi Keahlian ${profile.study_program} (${roleLabel}) dengan Rekan Beda Prodi`,
+      youtube_query: `cara membuat pitch deck lomba nasional dan pkm tim lintas jurusan`,
+      youtube_query_en: 'cross functional student competition pitch deck assertion evidence',
+      reading_resource_title: 'Assertion-Evidence Presentation Design Guide',
+      reading_resource_url: 'https://www.assertion-evidence.com/',
+      kinesthetic_task: `Susun proposal ringkas atau pitch deck 8 slide yang memadukan kontribusi ${profile.study_program} (berbasis ${c1.code}${
+        c2.code !== c1.code ? ` & ${c2.code}` : ''
+      }) bersama minimal 1 rekan dari fakultas berbeda.`,
+      axis_impact: secondaryAxes[2],
+      points: 10,
+      origin: 'KRS_GAP',
+    },
+  ]
+}
+
 export function generateGoalDrivenRoadmap(params: {
   profile: StudentProfile
   krsContext: ActiveKrsContext | null
@@ -371,20 +557,37 @@ export function generateGoalDrivenRoadmap(params: {
   const roleLabel = formatOutputRoleLabel(targetOutputRole)
   const weakestAxis = findWeakestAxis(profile)
 
-  const missions: MicroMission[] = []
-  const krsCourseHighlights: string[] = []
+  const hasUpcomingKrs = Boolean(krsContext && krsContext.upcomingCourses.length > 0)
+  const isCustomByoc = Boolean(krsContext && krsContext.dataSource.startsWith('BYOC_'))
+  const krsCourseHighlights = (krsContext?.upcomingCourses ?? [])
+    .slice(0, 3)
+    .map((c) => `${c.code} ${c.name}`)
 
-  // 1. Misi Kontekstual Berbasis Gap Mata Kuliah Asli di Smart KRS (termasuk BYOC prodi apa pun)
-  if (krsContext && krsContext.upcomingCourses.length > 0) {
-    const focusCourse = krsContext.upcomingCourses[0]
-    krsCourseHighlights.push(`${focusCourse.code} ${focusCourse.name}`)
-
-    const secondaryCourse = krsContext.upcomingCourses[1]
-    if (secondaryCourse) {
-      krsCourseHighlights.push(`${secondaryCourse.code} ${secondaryCourse.name}`)
+  // Jalur 1: Jika mahasiswa sudah mengimpor kurikulum BYOC sendiri, seluruh 4 misi (#1-#4) disintesis penuh dari BYOC + Prodi + Sumbu Terlemah
+  if (isCustomByoc && hasUpcomingKrs && krsContext) {
+    const byocMissions = synthesizeFullByocMissions({
+      profile,
+      krsContext,
+      weakestAxis,
+      roleLabel,
+    })
+    return {
+      targetOutputRole,
+      roleLabel,
+      weakestAxis,
+      krsContextUsed: true,
+      isByocSynthesized: true,
+      krsCourseHighlights,
+      missions: byocMissions,
     }
+  }
 
-    const cleanName = focusCourse.name.replace(/&/g, 'dan')
+  // Jalur 2: Preset prodi -> Misi #1 dari gap KRS aktif + Misi #2-#4 dari bank peran (anti-bocor PCB/ESP32 untuk teknik non-elektro)
+  const missions: MicroMission[] = []
+  if (hasUpcomingKrs && krsContext) {
+    const focusCourse = krsContext.upcomingCourses[0]
+    const secondaryCourse = krsContext.upcomingCourses[1]
+    const cleanName = cleanQueryPhrase(focusCourse.name)
     missions.push({
       id: `krs-gap-${focusCourse.code.toLowerCase()}`,
       semester_target: focusCourse.semester,
@@ -404,8 +607,12 @@ export function generateGoalDrivenRoadmap(params: {
     })
   }
 
-  // 2. Misi Inti dari Bank Peran Target (Role-Driven)
-  const roleMissions = ROLE_MISSION_BANK[targetOutputRole].map((m) => {
+  const baseRoleBank =
+    targetOutputRole === 'HARDWARE_IOT' && !isElektroOrMekatronikaMajor(profile.study_program)
+      ? buildDomainAppliedEngineeringMissions(profile.study_program, profile.active_semester)
+      : ROLE_MISSION_BANK[targetOutputRole]
+
+  const roleMissions = baseRoleBank.map((m) => {
     const boostsWeakest = m.axis_impact === weakestAxis.axis
     return {
       ...m,
@@ -415,7 +622,6 @@ export function generateGoalDrivenRoadmap(params: {
     }
   })
 
-  // Urutkan agar misi KRS-Gap di posisi #1, diikuti misi yang langsung menaikkan sumbu terlemah
   roleMissions.sort((a, b) => {
     const aWeak = a.axis_impact === weakestAxis.axis ? 1 : 0
     const bWeak = b.axis_impact === weakestAxis.axis ? 1 : 0
@@ -428,7 +634,8 @@ export function generateGoalDrivenRoadmap(params: {
     targetOutputRole,
     roleLabel,
     weakestAxis,
-    krsContextUsed: Boolean(krsContext && krsContext.upcomingCourses.length > 0),
+    krsContextUsed: hasUpcomingKrs,
+    isByocSynthesized: false,
     krsCourseHighlights,
     missions,
   }
