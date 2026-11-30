@@ -36,11 +36,20 @@ export interface StateVectorSt {
   c_collab: number // 0-100: Kolaborasi Lintas Jurusan
 }
 
+export interface DiagnosticSummary {
+  completed: boolean
+  scorePercent: number
+  strongArea: string
+  focusArea: string
+  answeredAt: string
+}
+
 export interface StudentProfile {
   id: string
   full_name: string
   email: string
   nim?: string
+  university?: string
   study_program: string
   major_cluster?: MajorCluster
   target_output_role?: TargetOutputRole
@@ -52,6 +61,7 @@ export interface StudentProfile {
   krs_priority: KrsPriority
   state_vector_st: StateVectorSt
   readiness_stage: ReadinessStage
+  diagnostic_summary?: DiagnosticSummary
   is_demo?: boolean
 }
 

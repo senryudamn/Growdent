@@ -17,8 +17,12 @@ import {
 import { useProfile } from '../../lib/profileContext'
 import { supabase } from '../../lib/supabase'
 import { buildGoogleCalendarUrl } from '../../lib/calendar'
-import { formatLearningStyle, formatReadinessLabel } from '../../lib/algorithms/profile'
-import { getMajorClusterMeta, resolveMajorCluster } from '../../lib/algorithms/majorCluster'
+import { formatLearningStyle } from '../../lib/algorithms/profile'
+import {
+  getAxisLabelsForCluster,
+  getMajorClusterMeta,
+  resolveMajorCluster,
+} from '../../lib/algorithms/majorCluster'
 import { pickBestSeniorRoadmap, type MicroMission } from '../../lib/algorithms/growth'
 import {
   generateGoalDrivenRoadmap,
@@ -28,7 +32,15 @@ import {
   verifyProofArtifact,
   type ProofArtifactType,
 } from '../../lib/algorithms/proofValidator'
+import {
+  GlassSegmentedControl,
+  LiquidIcon,
+  LiquidNumber,
+  LiquidSkeleton,
+  type LiquidTone,
+} from '../../components/ui/LiquidPrimitives'
 import { SENIOR_ROADMAPS_DATA } from '../growthData'
+import type { ReadinessStage, StateVectorSt } from '../../types/growdent'
 
 const PROOF_STORAGE_KEY = 'growdent_proofs_v2'
 
@@ -48,6 +60,23 @@ interface YouTubeVideoItem {
   channelTitle: string
   thumbnailUrl: string
   watchUrl: string
+}
+
+const VIDEO_LANG_OPTIONS: Array<{ value: 'id' | 'en'; label: string }> = [
+  { value: 'id', label: 'ID' },
+  { value: 'en', label: 'EN' },
+]
+
+const MISSION_TONES: LiquidTone[] = ['violet', 'blue', 'mint', 'prism']
+
+function getStageBadge(stage: ReadinessStage): { label: string; badgeClass: string } {
+  if (stage === 'RESEARCH_INDUSTRY_SPECIALIST') {
+    return { label: 'Siap Karier & Riset', badgeClass: 'liquid-badge-mint' }
+  }
+  if (stage === 'COMPETITION_READY') {
+    return { label: 'Siap Berkarya & Lomba', badgeClass: 'liquid-badge-blue' }
+  }
+  return { label: 'Tahap Bangun Fondasi', badgeClass: 'liquid-badge-violet' }
 }
 
 export function RoadmapPage() {
@@ -85,6 +114,7 @@ export function RoadmapPage() {
     () => getMajorClusterMeta(studyProgram, cluster),
     [studyProgram, cluster],
   )
+  const axisLabels = useMemo(() => getAxisLabelsForCluster(cluster), [cluster])
   const krsContext = useMemo(() => readActiveKrsContext(studyProgram), [studyProgram])
 
   const studentTags = useMemo(() => {
@@ -93,7 +123,7 @@ export function RoadmapPage() {
   }, [krsContext, clusterMeta.defaultTags])
 
   useEffect(() => {
-    setProofType(cluster === 'KOMPUTASI_IT' || cluster === 'TEKNIK' ? 'GITHUB' : 'GDRIVE')
+    setProofType(cluster === 'KOMPUTASI_IT' ? 'GITHUB' : 'GDRIVE')
   }, [cluster])
 
   const roadmap = useMemo(() => {
@@ -124,8 +154,20 @@ export function RoadmapPage() {
 
   if (!profile || !roadmap || !matchedSenior) return null
 
+  const axisNameMap: Record<keyof StateVectorSt, string> = {
+    c_acad: axisLabels[0].shortLabel,
+    c_prac: axisLabels[1].shortLabel,
+    c_comp: axisLabels[2].shortLabel,
+    c_collab: axisLabels[3].shortLabel,
+  }
+
   const activeMission = missions.find((m) => m.id === activeMissionId) ?? missions[0]
   const verifiedCount = missions.filter((m) => Boolean(proofs[m.id])).length
+  const completionPct =
+    missions.length > 0 ? Math.round((verifiedCount / missions.length) * 100) : 0
+  const stageBadge = getStageBadge(profile.readiness_stage)
+  const reflectionLen = reflection.trim().length
+  const reflectionReady = reflectionLen >= 40
 
   async function handleFetchYouTube(
     mission: MicroMission,
@@ -151,7 +193,7 @@ export function RoadmapPage() {
       const ct = resp.headers.get('content-type') ?? ''
       if (!ct.includes('application/json')) {
         throw new Error(
-          'Proxy /api/youtube aktif saat dijalankan di Cloudflare Pages atau Wrangler. Gunakan tautan pencarian YouTube langsung di bawah.',
+          'Kurasi video otomatis aktif di server produksi. Kamu tetap bisa klik "Buka langsung di YouTube" di bawah.',
         )
       }
       const data = (await resp.json()) as {
@@ -167,7 +209,7 @@ export function RoadmapPage() {
       }
       setVideosByMission((prev) => ({ ...prev, [mission.id]: data.items! }))
     } catch (err) {
-      setVideoNotice(err instanceof Error ? err.message : 'Gagal memuat kurasi YouTube API.')
+      setVideoNotice(err instanceof Error ? err.message : 'Gagal memuat video tutorial.')
     } finally {
       setLoadingVideoId(null)
     }
@@ -199,7 +241,7 @@ export function RoadmapPage() {
       })
 
       if (!result.verified) {
-        setFormError(result.reason || 'Tautan bukti gagal lolos verifikasi.')
+        setFormError(result.reason || 'Tautan bukti belum lolos pemeriksaan.')
         return
       }
 
@@ -246,12 +288,11 @@ export function RoadmapPage() {
         }
       }
 
+      const impactedLabel = axisNameMap[activeMission.axis_impact]
       setFeedback(
         alreadyVerified
-          ? `Bukti capaian diperbarui (${result.metadataTitle ?? 'Terverifikasi'}).`
-          : `Proof-of-Growth terverifikasi (${result.metadataTitle ?? 'Aktif'})! Sumbu ${activeMission.axis_impact
-              .toUpperCase()
-              .replace('_', '-')} naik +${activeMission.points} poin.`,
+          ? `Bukti karya diperbarui (${result.metadataTitle ?? 'Tautan aktif'}).`
+          : `Bukti karya tercatat (${result.metadataTitle ?? 'Tautan aktif'})! Skor ${impactedLabel} di Ringkasan Saya naik +${activeMission.points} poin.`,
       )
     } finally {
       setVerifyingProof(false)
@@ -265,273 +306,350 @@ export function RoadmapPage() {
 
   const reminderCalUrl = activeMission
     ? buildGoogleCalendarUrl({
-        title: `Target Misi Hidden Curriculum: ${activeMission.title}`,
-        details: `Celah Kompetensi: ${activeMission.skill_gap_label}\nTugas Praktik: ${activeMission.kinesthetic_task}`,
+        title: `Target Belajar Growdent: ${activeMission.title}`,
+        details: `Fokus Keterampilan: ${activeMission.skill_gap_label}\nTugas Praktik: ${activeMission.kinesthetic_task}`,
         startIso: '2026-12-05T19:00:00+07:00',
         endIso: '2026-12-05T21:00:00+07:00',
       })
     : '#'
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
-            MODUL 3 · GOAL-DRIVEN HIDDEN CURRICULUM · {roadmap.roleLabel.toUpperCase()}
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-[var(--ink-primary)]">
-            Peta Jalan Misi Berbasis KRS, Peran & Gap Vektor St
+    <div className="min-w-0 max-w-full space-y-6">
+      {/* Header & Indikator Progres Roadmap */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="liquid-badge-violet rounded-full px-3 py-0.5 text-[11px] font-semibold">
+              Target Karier: {roadmap.roleLabel}
+            </span>
+            <LiquidNumber size="sm" tone="blue" className="px-2.5 text-[11px]">
+              Semester {profile.active_semester}
+            </LiquidNumber>
+          </div>
+          <h1 className="text-2xl font-bold text-[var(--ink-primary)] sm:text-3xl">
+            Misi Belajar &{' '}
+            <span className="font-editorial font-normal italic text-[var(--prism-violet-ink)]">
+              Pengembangan Portofolio
+            </span>
           </h1>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Disintesis untuk <strong>{profile.study_program}</strong> dengan target{' '}
-            <strong>{roadmap.roleLabel}</strong> ({formatLearningStyle(profile.learning_style)}).
+          <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
+            Disusun untuk{' '}
+            <strong className="font-semibold text-[var(--ink-primary)]">
+              {profile.study_program}
+            </strong>{' '}
+            dengan gaya belajar{' '}
+            <strong className="font-semibold text-[var(--ink-primary)]">
+              {formatLearningStyle(profile.learning_style)}
+            </strong>
+            . Selesaikan misi dan simpan bukti karyamu untuk menaikkan kesiapan karier.
           </p>
         </div>
 
-        <div className="font-mono-data shrink-0 rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] px-3.5 py-2 text-xs font-semibold text-[var(--forest-800)]">
-          {formatReadinessLabel(profile.readiness_stage)} · {verifiedCount}/{missions.length} Misi
+        {/* Kartu Mini Progres Selesai */}
+        <div className="content-surface w-full shrink-0 p-3.5 sm:w-64">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${stageBadge.badgeClass}`}
+            >
+              {stageBadge.label}
+            </span>
+            <LiquidNumber size="sm" tone={verifiedCount > 0 ? 'mint' : 'violet'} className="px-2.5">
+              {verifiedCount}/{missions.length}
+            </LiquidNumber>
+          </div>
+          <div className="liquid-progress-track mt-2.5">
+            <div className="liquid-progress-fill" style={{ width: `${completionPct}%` }} />
+          </div>
         </div>
       </div>
 
-      {/* Ringkasan 3 Sinyal Pembentuk Roadmap (KRS + Target Peran + Vektor Terlemah) */}
-      <section className="ledger-panel grid gap-4 p-5 lg:grid-cols-12">
+      {/* Ringkasan 3 Dasar Penyusunan Misi */}
+      <section className="content-surface grid gap-4 p-5 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <div className="flex items-center gap-1.5 font-mono-data text-xs font-semibold text-[var(--ochre-ink)]">
-            <Target className="h-3.5 w-3.5" aria-hidden="true" />
-            PRIORITAS VEKTOR TERLEMAH
+          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--prism-blue-ink)]">
+            <LiquidIcon icon={Target} size="xs" tone="blue" />
+            <span>Fokus Peningkatan Utama</span>
           </div>
-          <p className="mt-1.5 text-sm font-bold text-[var(--ink-primary)]">
-            {roadmap.weakestAxis.code} ({roadmap.weakestAxis.score}/100) ·{' '}
-            {roadmap.weakestAxis.label}
-          </p>
-          <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-            Misi yang mendongkrak sumbu {roadmap.weakestAxis.code} ditempatkan di urutan teratas
-            agar pertumbuhan profil Anda seimbang.
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <p className="text-sm font-bold text-[var(--ink-primary)]">
+              {roadmap.weakestAxis.label}
+            </p>
+            <LiquidNumber size="sm" tone="violet" className="px-2.5 text-[11px]">
+              {roadmap.weakestAxis.score}/100
+            </LiquidNumber>
+          </div>
+          <div className="liquid-progress-track mt-2 !h-1.5">
+            <div
+              className="liquid-progress-fill"
+              style={{ width: `${roadmap.weakestAxis.score}%` }}
+            />
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+            Aspek ini saat ini paling rendah di profilmu, sehingga misi yang memperkuatnya ditaruh
+            di urutan teratas.
           </p>
         </div>
 
-        <div className="border-t border-[var(--border-ledger)] pt-3 lg:col-span-4 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
-          <p className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
-            KONTEKS MATA KULIAH SMART KRS
+        <div className="border-t border-[var(--border-ledger)] pt-3.5 lg:col-span-4 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+          <p className="text-xs font-semibold text-[var(--prism-violet-ink)]">
+            Tersambung ke Rencana KRS
           </p>
           {roadmap.krsContextUsed ? (
             <>
-              <p className="mt-1.5 text-xs font-semibold text-[var(--ink-primary)]">
-                Tersinkronisasi: {roadmap.krsCourseHighlights.join(' · ')}
-              </p>
-              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                Misi #1 otomatis dibentuk dari mata kuliah aktif/BYOC di Smart KRS Anda.
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {roadmap.krsCourseHighlights.map((course) => (
+                  <span
+                    key={course}
+                    className="liquid-badge-blue rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                  >
+                    {course}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                Misi belajarmu otomatis menyesuaikan mata kuliah yang sedang kamu rencanakan.
               </p>
             </>
           ) : (
-            <p className="mt-1.5 text-xs text-[var(--ink-secondary)]">
+            <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
               Buka{' '}
-              <Link to="/app/krs" className="font-semibold text-[var(--forest-700)] underline">
-                Smart KRS (BYOC)
+              <Link
+                to="/app/krs"
+                className="font-semibold text-[var(--prism-violet-ink)] underline"
+              >
+                Rencana KRS
               </Link>{' '}
-              untuk menyinkronkan mata kuliah prodi {profile.study_program} ke generator misi ini.
+              untuk menyambungkan mata kuliah prodi {profile.study_program} ke daftar misi ini.
             </p>
           )}
         </div>
 
-        <div className="border-t border-[var(--border-ledger)] pt-3 lg:col-span-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
-          <p className="font-mono-data text-xs font-semibold text-[var(--ink-muted)]">
-            ACUAN ALUMNI ({clusterMeta.shortLabel.toUpperCase()})
+        <div className="border-t border-[var(--border-ledger)] pt-3.5 lg:col-span-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+          <p className="text-xs font-semibold text-[var(--ink-muted)]">
+            Acuan Alumni ({clusterMeta.shortLabel})
           </p>
           <p className="mt-1.5 text-xs font-bold text-[var(--ink-primary)]">
             {matchedSenior.senior.persona_label}
           </p>
-          <p className="mt-1 font-mono-data text-[11px] text-[var(--forest-700)]">
-            Cosine Similarity: {matchedSenior.score.toFixed(3)}
+          <p className="mt-1 text-[11px] font-medium text-[var(--prism-mint-ink)]">
+            {matchedSenior.senior.achievement_highlight}
           </p>
         </div>
       </section>
 
-      {/* Split Workspace */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-5">
-          <h2 className="text-sm font-bold text-[var(--ink-primary)]">
-            Daftar Misi Belajar Mikro (Semester {profile.active_semester})
-          </h2>
+      {/* Daftar Misi Kiri + Detail & Bukti Karya Kanan */}
+      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="min-w-0 space-y-3 lg:col-span-5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[var(--ink-primary)]">
+              Daftar Misi Belajar (Semester {profile.active_semester})
+            </h2>
+            <LiquidNumber size="sm" tone="neutral" className="px-2.5 text-[10px]">
+              {missions.length} Misi
+            </LiquidNumber>
+          </div>
 
-          {missions.map((mission) => {
+          {missions.map((mission, idx) => {
             const isSelected = activeMission?.id === mission.id
             const isDone = Boolean(proofs[mission.id])
             const isKrsGap = mission.origin === 'KRS_GAP'
             const isWeakestBoost = mission.axis_impact === roadmap.weakestAxis.axis
+            const axisLabel = axisNameMap[mission.axis_impact]
+            const tone = MISSION_TONES[idx % MISSION_TONES.length]
 
             return (
               <button
                 key={mission.id}
                 type="button"
+                data-liquid=""
+                aria-pressed={isSelected}
                 onClick={() => {
                   setActiveMissionId(mission.id)
                   setFeedback(null)
                   setFormError(null)
                 }}
-                className={`w-full rounded-lg border p-4 text-left transition-colors ${
+                className={`liquid-card-interactive group w-full overflow-hidden rounded-2xl border p-4 text-left transition-all duration-200 ${
                   isSelected
-                    ? 'border-[var(--forest-700)] bg-white ring-1 ring-[var(--forest-700)]'
-                    : 'border-[var(--border-ledger)] bg-white hover:border-[var(--border-strong)]'
+                    ? 'liquid-active-droplet !rounded-2xl !border-[var(--prism-violet-border)] text-[var(--ink-primary)]'
+                    : 'border-[var(--border-ledger)] bg-[var(--surface-content)] hover:border-[var(--prism-violet-border)] hover:bg-[var(--surface-content-solid)]'
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 font-mono-data text-[11px]">
+                <div className="relative z-[2] flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <LiquidNumber size="sm" tone={isDone ? 'mint' : tone}>
+                      0{idx + 1}
+                    </LiquidNumber>
                     {isKrsGap && (
-                      <span className="rounded bg-[var(--forest-100)] px-1.5 py-0.5 font-semibold text-[var(--forest-800)]">
-                        KRS GAP
+                      <span className="liquid-badge-blue rounded-full px-2 py-0.5 font-semibold">
+                        Sesuai KRS
                       </span>
                     )}
                     {isWeakestBoost && (
-                      <span className="rounded bg-[var(--ochre-100)] px-1.5 py-0.5 font-semibold text-[var(--ochre-ink)]">
-                        PRIORITAS {roadmap.weakestAxis.code}
+                      <span className="liquid-badge-violet rounded-full px-2 py-0.5 font-semibold">
+                        Prioritas Utama
                       </span>
                     )}
                     {!isKrsGap && !isWeakestBoost && (
-                      <span className="text-[var(--ink-muted)]">
-                        Target Sem {mission.semester_target}
+                      <span className="font-mono-data text-[var(--ink-muted)]">
+                        Semester {mission.semester_target}
                       </span>
                     )}
                   </div>
 
                   {isDone ? (
-                    <span className="inline-flex items-center gap-1 font-semibold text-[var(--forest-700)]">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Terverifikasi (+{mission.points})
+                    <span className="liquid-badge-mint inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono-data font-semibold">
+                      <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      Selesai (+{mission.points})
                     </span>
                   ) : (
-                    <span className="text-[var(--ink-muted)]">
-                      +{mission.points} {mission.axis_impact.toUpperCase().replace('_', '-')}
+                    <span className="font-mono-data font-medium text-[var(--ink-muted)]">
+                      +{mission.points} {axisLabel}
                     </span>
                   )}
                 </div>
-                <p className="mt-1.5 text-sm font-bold text-[var(--ink-primary)]">{mission.title}</p>
-                <p className="mt-1 text-xs text-[var(--ink-secondary)]">{mission.skill_gap_label}</p>
+                <p className="relative z-[2] mt-2 text-sm font-bold text-[var(--ink-primary)]">
+                  {mission.title}
+                </p>
+                <p className="relative z-[2] mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  {mission.skill_gap_label}
+                </p>
               </button>
             )
           })}
         </div>
 
         {activeMission && (
-          <div className="space-y-5 lg:col-span-7">
-            <section className="ledger-panel p-5 sm:p-6">
+          <div className="min-w-0 space-y-5 lg:col-span-7">
+            <section className="content-surface p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-ledger)] pb-4">
-                <div>
-                  <span className="font-mono-data text-xs font-semibold text-[var(--ochre-ink)]">
-                    SKILL-GAP: {activeMission.skill_gap_label.toUpperCase()}
+                <div className="min-w-0">
+                  <span className="liquid-badge-blue inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
+                    Keterampilan: {activeMission.skill_gap_label}
                   </span>
-                  <h2 className="mt-1 text-lg font-bold text-[var(--ink-primary)]">
+                  <h2 className="mt-2 text-lg font-bold text-[var(--ink-primary)] sm:text-xl">
                     {activeMission.title}
                   </h2>
                   {activeMission.priority_reason && (
-                    <p className="mt-1 text-xs font-medium text-[var(--forest-700)]">
+                    <p className="mt-1 text-xs font-medium text-[var(--prism-violet-ink)]">
                       {activeMission.priority_reason}
                     </p>
                   )}
                 </div>
+
                 <a
                   href={reminderCalUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-white px-3 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+                  data-liquid=""
+                  className="liquid-glass-btn group min-h-[44px] shrink-0 pl-2 pr-4 text-xs font-semibold"
                 >
-                  <Calendar className="h-3.5 w-3.5 text-[var(--forest-700)]" aria-hidden="true" />
-                  Jadwalkan Misi
+                  <LiquidIcon icon={Calendar} size="xs" tone="violet" />
+                  <span>Ingatkan di Kalender</span>
                 </a>
               </div>
 
               <div className="mt-5 space-y-4">
-                {/* Modalitas Visual & Auditori (YouTube Reranked + Ganti Video + ID/EN) */}
+                {/* Kurasi Video Tutorial */}
                 <div
-                  className={`rounded-lg border p-4 ${
+                  className={`rounded-2xl border p-4 backdrop-blur-md transition-colors ${
                     profile.learning_style === 'VISUAL' || profile.learning_style === 'AUDITORI'
-                      ? 'border-[var(--forest-border)] bg-[var(--forest-100)]/60'
-                      : 'border-[var(--border-ledger)] bg-[var(--bg-canvas)]'
+                      ? 'border-[var(--prism-violet-border)] bg-[var(--prism-violet-soft)]'
+                      : 'border-[var(--border-ledger)] bg-[var(--bg-subtle)]'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink-primary)]">
-                      <PlayCircle className="h-4 w-4 text-[var(--forest-700)]" aria-hidden="true" />
-                      <span>Kurasi Video Tutorial (YouTube API v3)</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 text-sm font-bold text-[var(--ink-primary)]">
+                      <LiquidIcon icon={PlayCircle} size="sm" tone="violet" />
+                      <span>Video Tutorial Pilihan</span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <div
-                        className="inline-flex rounded-lg border border-[var(--border-strong)] bg-white p-0.5 font-mono-data text-xs"
-                        role="group"
-                        aria-label="Bahasa tutorial YouTube"
-                      >
-                        {(['id', 'en'] as const).map((langOpt) => (
-                          <button
-                            key={langOpt}
-                            type="button"
-                            onClick={() => {
-                              setVideoLang(langOpt)
-                              if (videosByMission[activeMission.id]) {
-                                void handleFetchYouTube(activeMission, { langOverride: langOpt })
-                              }
-                            }}
-                            className={`min-h-[34px] rounded px-2.5 font-semibold uppercase ${
-                              videoLang === langOpt
-                                ? 'bg-[var(--forest-700)] text-white'
-                                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                            }`}
-                          >
-                            {langOpt}
-                          </button>
-                        ))}
-                      </div>
+                      <GlassSegmentedControl
+                        options={VIDEO_LANG_OPTIONS}
+                        value={videoLang}
+                        onChange={(langOpt) => {
+                          setVideoLang(langOpt)
+                          if (videosByMission[activeMission.id]) {
+                            void handleFetchYouTube(activeMission, { langOverride: langOpt })
+                          }
+                        }}
+                        ariaLabel="Bahasa tutorial YouTube"
+                      />
 
                       <button
                         type="button"
+                        data-liquid=""
                         onClick={() => void handleFetchYouTube(activeMission)}
                         disabled={loadingVideoId === activeMission.id}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--forest-700)] px-3 text-xs font-semibold text-white hover:bg-[var(--forest-800)] disabled:opacity-60"
+                        className="liquid-glass-btn-primary group min-h-[42px] pl-2 pr-3.5 text-xs font-semibold disabled:opacity-60"
                       >
-                        <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                        {loadingVideoId === activeMission.id ? 'Mengkurasi...' : 'Muat Video'}
+                        <LiquidIcon icon={Search} size="xs" tone="prism" />
+                        <span>
+                          {loadingVideoId === activeMission.id ? 'Mencari...' : 'Muat Video'}
+                        </span>
                       </button>
 
                       {videosByMission[activeMission.id] &&
                         videosByMission[activeMission.id].length > 0 && (
                           <button
                             type="button"
+                            data-liquid=""
                             onClick={() => handleSwapVideos(activeMission)}
                             disabled={loadingVideoId === activeMission.id}
-                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-white px-3 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+                            className="liquid-glass-btn min-h-[42px] px-3.5 text-xs font-semibold disabled:opacity-60"
                           >
                             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                            Ganti Video
+                            <span>Ganti Video</span>
                           </button>
                         )}
                     </div>
                   </div>
 
                   {videoNotice && (
-                    <p role="status" className="mt-2 text-xs text-[var(--ochre-ink)]">
+                    <p
+                      role="status"
+                      className="mt-2.5 rounded-2xl border border-[var(--prism-blue-border)] bg-[var(--prism-blue-soft)] px-3 py-2 text-xs text-[var(--prism-blue-ink)]"
+                    >
                       {videoNotice}
                     </p>
                   )}
 
-                  {videosByMission[activeMission.id] &&
-                  videosByMission[activeMission.id].length > 0 ? (
-                    <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                  {loadingVideoId === activeMission.id ? (
+                    <div className="mt-3.5 grid gap-3 sm:grid-cols-3">
+                      {[0, 1, 2].map((idx) => (
+                        <div
+                          key={idx}
+                          className="space-y-2 rounded-2xl border border-[var(--border-ledger)] bg-[var(--surface-content-solid)] p-2.5"
+                        >
+                          <LiquidSkeleton className="aspect-video w-full rounded-xl" />
+                          <LiquidSkeleton className="h-3.5 w-5/6" />
+                          <LiquidSkeleton className="h-3 w-1/2" />
+                        </div>
+                      ))}
+                    </div>
+                  ) : videosByMission[activeMission.id] &&
+                    videosByMission[activeMission.id].length > 0 ? (
+                    <div className="mt-3.5 grid gap-3 sm:grid-cols-3">
                       {videosByMission[activeMission.id].map((vid) => (
                         <a
                           key={vid.videoId}
                           href={vid.watchUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded border border-[var(--border-ledger)] bg-white p-2 text-xs hover:border-[var(--forest-700)]"
+                          data-liquid=""
+                          className="liquid-card-interactive group overflow-hidden rounded-2xl border border-[var(--border-ledger)] bg-[var(--surface-content-solid)] p-2 text-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--prism-violet-border)]"
                         >
                           {vid.thumbnailUrl && (
-                            <img
-                              src={vid.thumbnailUrl}
-                              alt={vid.title}
-                              width={320}
-                              height={180}
-                              className="aspect-video w-full rounded object-cover"
-                            />
+                            <div className="overflow-hidden rounded-xl">
+                              <img
+                                src={vid.thumbnailUrl}
+                                alt={vid.title}
+                                width={320}
+                                height={180}
+                                loading="lazy"
+                                className="aspect-video w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
+                            </div>
                           )}
                           <p className="mt-2 line-clamp-2 font-semibold text-[var(--ink-primary)]">
                             {vid.title}
@@ -543,14 +661,17 @@ export function RoadmapPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="mt-2 text-xs text-[var(--ink-secondary)]">
-                      Kata kunci kurasi ({videoLang.toUpperCase()}):{' '}
-                      <span className="font-mono-data">{activeQueryForLink}</span> ·{' '}
+                    <p className="mt-2.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                      Topik pencarian ({videoLang.toUpperCase()}):{' '}
+                      <span className="font-mono-data text-[var(--ink-primary)]">
+                        {activeQueryForLink}
+                      </span>{' '}
+                      ·{' '}
                       <a
                         href={`https://www.youtube.com/results?search_query=${encodeURIComponent(activeQueryForLink)}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="font-semibold text-[var(--forest-700)] underline"
+                        className="font-semibold text-[var(--prism-violet-ink)] underline"
                       >
                         Buka langsung di YouTube
                       </a>
@@ -558,82 +679,92 @@ export function RoadmapPage() {
                   )}
                 </div>
 
-                {/* Modalitas Reading */}
+                {/* Bahan Bacaan */}
                 <div
-                  className={`rounded-lg border p-4 ${
+                  className={`rounded-2xl border p-4 backdrop-blur-md transition-colors ${
                     profile.learning_style === 'READING'
-                      ? 'border-[var(--forest-border)] bg-[var(--forest-100)]/60'
-                      : 'border-[var(--border-ledger)] bg-[var(--bg-canvas)]'
+                      ? 'border-[var(--prism-blue-border)] bg-[var(--prism-blue-soft)]'
+                      : 'border-[var(--border-ledger)] bg-[var(--bg-subtle)]'
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink-primary)]">
-                    <FileText className="h-4 w-4 text-[var(--forest-700)]" aria-hidden="true" />
-                    <span>Reading / Writing (Panduan & Referensi Resmi)</span>
+                  <div className="flex items-center gap-2.5 text-sm font-bold text-[var(--ink-primary)]">
+                    <LiquidIcon icon={FileText} size="sm" tone="blue" />
+                    <span>Bahan Bacaan & Panduan Resmi</span>
                   </div>
                   <a
                     href={activeMission.reading_resource_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--forest-700)] underline"
+                    className="mt-2.5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--prism-blue-ink)] underline"
                   >
-                    {activeMission.reading_resource_title}
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{activeMission.reading_resource_title}</span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   </a>
                 </div>
 
-                {/* Modalitas Kinestetik / Praktik Mandiri */}
+                {/* Latihan Praktik */}
                 <div
-                  className={`rounded-lg border p-4 ${
+                  className={`rounded-2xl border p-4 backdrop-blur-md transition-colors ${
                     profile.learning_style === 'KINESTETIK'
-                      ? 'border-[var(--forest-border)] bg-[var(--forest-100)]/60'
-                      : 'border-[var(--border-ledger)] bg-[var(--bg-canvas)]'
+                      ? 'border-[var(--prism-mint-border)] bg-[var(--prism-mint-soft)]'
+                      : 'border-[var(--border-ledger)] bg-[var(--bg-subtle)]'
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-sm font-bold text-[var(--ink-primary)]">
-                    <Wrench className="h-4 w-4 text-[var(--forest-700)]" aria-hidden="true" />
-                    <span>Praktik Mandiri / Deliverable Proyek</span>
+                  <div className="flex items-center gap-2.5 text-sm font-bold text-[var(--ink-primary)]">
+                    <LiquidIcon icon={Wrench} size="sm" tone="mint" />
+                    <span>Latihan Praktik & Karya yang Dihasilkan</span>
                   </div>
-                  <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">
                     {activeMission.kinesthetic_task}
                   </p>
                 </div>
               </div>
             </section>
 
-            {/* Form Proof-of-Growth dengan Validasi HTTP/GitHub Backend & Refleksi */}
-            <form onSubmit={handleSubmitProof} className="ledger-panel p-5 sm:p-6">
+            {/* Form Simpan Bukti Karya */}
+            <form onSubmit={handleSubmitProof} className="content-surface p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-[var(--forest-700)]" aria-hidden="true" />
+                <div className="flex items-center gap-2.5">
+                  <LiquidIcon icon={ShieldCheck} size="sm" tone="mint" />
                   <h3 className="text-base font-bold text-[var(--ink-primary)]">
-                    Verifikasi Bukti Capaian (Proof-of-Growth)
+                    Simpan Bukti Karya & Catat Progres
                   </h3>
                 </div>
-                <span className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
-                  +{activeMission.points} {activeMission.axis_impact.toUpperCase().replace('_', '-')}
-                </span>
+                <LiquidNumber size="sm" tone="mint" className="px-3 text-[11px]">
+                  +{activeMission.points} {axisNameMap[activeMission.axis_impact]}
+                </LiquidNumber>
               </div>
 
-              <p className="mt-1.5 text-xs text-[var(--ink-secondary)]">
-                Sistem memeriksa keaslian URL (status HTTP aktif / eksistensi repositori publik
-                GitHub) dan menolak tautan dummy sebelum menaikkan skor vektor St.
-              </p>
+              <div className="mt-3 rounded-2xl border border-[var(--border-ledger)] bg-[var(--bg-subtle)] p-3.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                <strong className="font-semibold text-[var(--ink-primary)]">
+                  Apa manfaatnya setelah dikirim?
+                </strong>{' '}
+                Tautan karyamu (boleh dari Google Drive, dokumen/spreadsheet, Figma/Canva,
+                sertifikat, web portofolio, atau GitHub) akan dicek keaktifannya secara otomatis.
+                Jika valid, karyamu tercatat di arsip portofolio, menaikkan skor{' '}
+                <strong className="font-semibold text-[var(--ink-primary)]">
+                  {axisNameMap[activeMission.axis_impact]}
+                </strong>{' '}
+                di Ringkasan Saya, dan menambah lencana bukti karya saat kamu melamar di papan Cari
+                Rekan Tim.
+              </div>
 
               {proofs[activeMission.id] && (
-                <div className="mt-3 rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] p-3 text-xs text-[var(--forest-800)]">
-                  <p className="font-semibold">
-                    Bukti terverifikasi ({proofs[activeMission.id].metadataTitle || proofs[activeMission.id].proofType}):
+                <div className="mt-3 rounded-2xl border border-[var(--prism-mint-border)] bg-[var(--prism-mint-soft)] p-3.5 text-xs backdrop-blur-md">
+                  <p className="font-semibold text-[var(--prism-mint-ink)]">
+                    Karya tersimpan (
+                    {proofs[activeMission.id].metadataTitle || proofs[activeMission.id].proofType}):
                   </p>
                   <a
                     href={proofs[activeMission.id].proofUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-0.5 block truncate font-mono-data underline"
+                    className="mt-0.5 block truncate font-mono-data text-[var(--prism-blue-ink)] underline"
                   >
                     {proofs[activeMission.id].proofUrl}
                   </a>
-                  <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
-                    Refleksi: {proofs[activeMission.id].reflection}
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+                    Catatan refleksi: {proofs[activeMission.id].reflection}
                   </p>
                 </div>
               )}
@@ -641,7 +772,7 @@ export function RoadmapPage() {
               {formError && (
                 <div
                   role="alert"
-                  className="mt-3 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs font-medium text-[var(--danger-ink)]"
+                  className="mt-3 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs font-medium text-[var(--danger-ink)] backdrop-blur-md"
                 >
                   {formError}
                 </div>
@@ -649,7 +780,7 @@ export function RoadmapPage() {
               {feedback && (
                 <div
                   role="status"
-                  className="mt-3 rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] p-3 text-xs font-semibold text-[var(--forest-800)]"
+                  className="mt-3 rounded-2xl border border-[var(--prism-mint-border)] bg-[var(--prism-mint-soft)] p-3 text-xs font-semibold text-[var(--prism-mint-ink)] backdrop-blur-md"
                 >
                   {feedback}
                 </div>
@@ -657,24 +788,31 @@ export function RoadmapPage() {
 
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label htmlFor="proofType" className="block text-xs font-semibold text-[var(--ink-primary)]">
-                    Jenis Bukti
+                  <label
+                    htmlFor="proofType"
+                    className="block text-xs font-semibold text-[var(--ink-primary)]"
+                  >
+                    Media Penyimpanan Karya
                   </label>
                   <select
                     id="proofType"
                     value={proofType}
                     onChange={(e) => setProofType(e.target.value as ProofArtifactType)}
-                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-xs text-[var(--ink-primary)]"
+                    className="mt-1.5 min-h-[46px] w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface-content-solid)] px-3.5 text-xs text-[var(--ink-primary)]"
                   >
-                    <option value="GDRIVE">Dokumen / Karya Google Drive</option>
-                    <option value="GITHUB">Repositori GitHub Publik</option>
-                    <option value="CERTIFICATE">Tautan Sertifikat / Karya Web</option>
-                    <option value="TEAM_VALIDATION">Tautan Validasi Tim / Portofolio</option>
+                    <option value="GDRIVE">Google Drive / Docs / Sheets</option>
+                    <option value="CERTIFICATE">Portofolio Web / Figma / Sertifikat</option>
+                    <option value="TEAM_VALIDATION">Dokumen Proyek / Validasi Tim</option>
+                    <option value="GITHUB">Repositori GitHub (Opsional IT/Teknik)</option>
                   </select>
                 </div>
+
                 <div className="sm:col-span-2">
-                  <label htmlFor="proofUrl" className="block text-xs font-semibold text-[var(--ink-primary)]">
-                    Tautan Bukti Publik (https://)
+                  <label
+                    htmlFor="proofUrl"
+                    className="block text-xs font-semibold text-[var(--ink-primary)]"
+                  >
+                    Tautan Karya Publik (https://)
                   </label>
                   <input
                     id="proofUrl"
@@ -685,24 +823,28 @@ export function RoadmapPage() {
                     placeholder={
                       proofType === 'GITHUB'
                         ? 'https://github.com/username/nama-repositori-publik'
-                        : 'https://docs.google.com/document/d/<ID_PUBLIK_MIN_22_KARAKTER>'
+                        : 'https://docs.google.com/document/d/... atau tautan portofolio publik'
                     }
-                    className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
+                    className="mt-1.5 min-h-[46px] w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface-content-solid)] px-4 text-sm text-[var(--ink-primary)]"
                   />
                 </div>
               </div>
 
-              <div className="mt-3">
+              <div className="mt-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="proofReflection"
                     className="block text-xs font-semibold text-[var(--ink-primary)]"
                   >
-                    Ringkasan Refleksi & Hasil Uji Karya (Wajib, min. 40 karakter)
+                    Ringkasan Singkat Hasil Karyamu (min. 40 karakter)
                   </label>
-                  <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">
-                    {reflection.trim().length}/40+ karakter
-                  </span>
+                  <LiquidNumber
+                    size="sm"
+                    tone={reflectionReady ? 'mint' : 'neutral'}
+                    className="px-2.5 text-[10px]"
+                  >
+                    {reflectionLen}/40+ kar
+                  </LiquidNumber>
                 </div>
                 <textarea
                   id="proofReflection"
@@ -710,25 +852,26 @@ export function RoadmapPage() {
                   required
                   value={reflection}
                   onChange={(e) => setReflection(e.target.value)}
-                  placeholder="Jelaskan singkat apa yang Anda bangun/analisis, kendala utama yang diselesaikan, dan angka/temuan dari hasil uji karya Anda."
-                  className="mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-white p-3 text-xs text-[var(--ink-primary)]"
+                  placeholder="Ceritakan singkat apa yang kamu buat atau analisis, kendala yang dihadapi, dan hasil utamanya."
+                  className="mt-1.5 w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-content-solid)] p-3.5 text-xs text-[var(--ink-primary)]"
                 />
               </div>
 
               <button
                 type="submit"
+                data-liquid=""
                 disabled={verifyingProof}
-                className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--forest-700)] px-5 text-sm font-semibold text-white hover:bg-[var(--forest-800)] disabled:opacity-60"
+                className="liquid-glass-btn-primary group mt-4 min-h-[48px] pl-2 pr-6 text-sm font-semibold disabled:opacity-60"
               >
                 {verifyingProof ? (
                   <>
-                    <BookOpen className="h-4 w-4 animate-pulse" aria-hidden="true" />
-                    Memverifikasi URL & Metadata...
+                    <LiquidIcon icon={BookOpen} size="xs" tone="blue" className="animate-pulse" />
+                    <span>Memeriksa Tautan Karya...</span>
                   </>
                 ) : (
                   <>
-                    <Upload className="h-4 w-4" aria-hidden="true" />
-                    Verifikasi Bukti & Naikkan Vektor St
+                    <LiquidIcon icon={Upload} size="xs" tone="mint" />
+                    <span>Simpan Bukti & Catat Progres</span>
                   </>
                 )}
               </button>

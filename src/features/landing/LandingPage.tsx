@@ -1,492 +1,401 @@
-import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, Lock, Unlock } from 'lucide-react'
+import {
+  ArrowRight,
+  BookOpen,
+  Bot,
+  Compass,
+  GitBranch,
+  GraduationCap,
+  Trophy,
+  Users,
+} from 'lucide-react'
 import { useProfile } from '../../lib/profileContext'
+import {
+  LiquidAmbientBackdrop,
+  LiquidIcon,
+  LiquidNumber,
+  ScrollProgressBar,
+  ThemeTogglePill,
+  type LiquidTone,
+} from '../../components/ui/LiquidPrimitives'
 
-const MODULES_LEDGER = [
+const CAREER_JOURNEY_STAGES: Array<{
+  phase: string
+  badgeClass: string
+  tone: LiquidTone
+  title: string
+  detail: string
+}> = [
   {
-    code: 'M1',
-    title: 'Prior-Knowledge Alignment & Vektor St',
-    input: 'Program studi, konfirmasi rumpun (Komputasi/TI, Teknik, Ekonomi, Humaniora), asal sekolah, semester, dan target peran.',
-    output: 'Status penyelarasan pengetahuan awal (Semester Decay) dan 4 sumbu adaptif: C-acad, C-prac, C-comp, C-collab.',
+    phase: 'Semester 1-2',
+    badgeClass: 'liquid-badge-violet',
+    tone: 'violet',
+    title: 'Kenali Titik Awal & Bangun Fondasi',
+    detail: 'Pemetaan awal sesuai prodi dan bekal sekolah agar transisi kuliah lebih terarah.',
   },
   {
-    code: 'M2',
-    title: 'Smart KRS Advisor & DAG Visualizer',
-    input: 'Riwayat kelulusan mata kuliah, IPS terakhir, prioritas studi, dan struktur prasyarat kurikulum prodi.',
-    output: 'Graf prasyarat O(V+E), deteksi jalur kritis, kontrol beban praktik atau proyek, dan ekspor jadwal konsultasi DPA.',
+    phase: 'Semester 3-4',
+    badgeClass: 'liquid-badge-blue',
+    tone: 'blue',
+    title: 'Susun KRS Aman & Tajamkan Skill',
+    detail:
+      'Atur urutan mata kuliah tanpa tabrakan syarat sekaligus tutup celah materi di luar kelas.',
   },
   {
-    code: 'M3',
-    title: 'Hidden Curriculum Roadmap',
-    input: 'Vektor St, gap kompetensi KRS, target peran output, dan tautan bukti capaian (Proof-of-Growth).',
-    output: 'Misi belajar mikro lintas modalitas (kurasi video YouTube, referensi resmi, dan mini-project) sesuai disiplin ilmu.',
+    phase: 'Semester 5-6',
+    badgeClass: 'liquid-badge-mint',
+    tone: 'mint',
+    title: 'Bangun Portofolio, Lomba & Kolaborasi',
+    detail:
+      'Ubah proyek dan latihan mandiri menjadi bukti karya nyata, ikuti lomba, atau cari rekan tim.',
   },
   {
-    code: 'M4',
-    title: 'Radar Lomba 3 Klasemen & Multi-Media',
-    input: 'Peran fungsional, bidang lomba, profil semester/prodi, dan agregasi lomba lintas media tanpa duplikat.',
-    output: 'Peringkat lomba 3 Klasemen (Belmawa 1.3x, Internasional 1.2x, Nasional 1.0x) lengkap dengan Hard Filter dan tautan sumber.',
+    phase: 'Semester 7-8',
+    badgeClass: 'liquid-badge-violet',
+    tone: 'prism',
+    title: 'Siap Karier, Magang & Tugas Akhir',
+    detail:
+      'Arsipkan rekam jejak belajar dan karya sebagai bekal magang, riset, atau masuk dunia kerja.',
   },
-  {
-    code: 'M5',
-    title: 'Complementary Team Matching Board',
-    input: 'Target kompetisi, peran utama yang dikuasai, dan ketersediaan jadwal kerja tim.',
-    output: 'Pencocokan anti-similarity peran (Eksekutor Teknis, Peneliti, Kreator Visual, Strategis Bisnis) lintas fakultas.',
-  },
-  {
-    code: 'M6',
-    title: 'AI Campus Copilot & Escalation Gate',
-    input: 'Pertanyaan seputar aturan SKS, perwalian, rekognisi lomba, atau kalender akademik resmi UNY.',
-    output: 'Jawaban Hybrid RAG (pgvector + BM25) bersitasi halaman resmi, atau draf tiket DPA otomatis saat relevansi < 0.70.',
-  },
-] as const
+]
 
-type PreviewDomain = 'TEKNIK' | 'EKONOMI'
-
-const DAG_SCENARIOS: Record<
-  PreviewDomain,
+const CORE_PILLARS: Array<{
+  icon: typeof Compass
+  tone: LiquidTone
+  title: string
+  desc: string
+}> = [
   {
-    tabLabel: string
-    prompt: string
-    prereqA: { code: string; name: string; sks: number }
-    prereqB: { code: string; name: string; sks: number }
-    target: {
-      code: string
-      badge: string
-      name: string
-      sks: number
-      unlockedText: string
-      lockedText: string
-    }
-  }
-> = {
-  TEKNIK: {
-    tabLabel: 'Contoh: Teknik (MKT)',
-    prompt: 'Klik dua prasyarat Semester 2 di bawah untuk menguji kunci mata kuliah Semester 3:',
-    prereqA: { code: 'MKT6201', name: 'Rangkaian Listrik & Elektronika Analog', sks: 3 },
-    prereqB: { code: 'MKT6203', name: 'Algoritma & Pemrograman C/C++', sks: 3 },
-    target: {
-      code: 'MKT6302',
-      badge: 'MKT6302 · JALUR KRITIS · LAB INTENSIF',
-      name: 'Sistem Mikrokontroler & Antarmuka Sensor',
-      sks: 3,
-      unlockedText: 'Seluruh prasyarat keras terpenuhi. Aman masuk draf KRS Semester 3.',
-      lockedText: 'Prasyarat keras belum lengkap. Sistem memblokir pengambilan agar tidak melanggar aturan KRS.',
-    },
+    icon: Compass,
+    tone: 'violet',
+    title: 'Peta Jalan Kuliah & Karier',
+    desc: 'Ubah tujuan kariermu menjadi langkah belajar yang terukur, disesuaikan dengan jurusan dan ritme belajarmu.',
   },
-  EKONOMI: {
-    tabLabel: 'Contoh: Manajemen (MNJ)',
-    prompt: 'Klik dua prasyarat Semester 2-3 di bawah untuk menguji kunci mata kuliah Semester 4:',
-    prereqA: { code: 'MNJ6201', name: 'Statistika Bisnis & Probabilitas', sks: 3 },
-    prereqB: { code: 'MNJ6302', name: 'Manajemen Pemasaran', sks: 3 },
-    target: {
-      code: 'MNJ6402',
-      badge: 'MNJ6402 · JALUR KRITIS · PROYEK RISET',
-      name: 'Riset Pemasaran & Perilaku Konsumen',
-      sks: 3,
-      unlockedText: 'Seluruh prasyarat keras terpenuhi. Aman masuk draf KRS Semester 4.',
-      lockedText: 'Prasyarat keras belum lengkap. Selesaikan Statistika Bisnis dan Manajemen Pemasaran lebih dulu.',
-    },
+  {
+    icon: GitBranch,
+    tone: 'blue',
+    title: 'Perencanaan KRS Sesuai Arah',
+    desc: 'Impor daftar mata kuliah dari SIAKAD kampusmu, cek urutan syarat sebelum perwalian, dan jaga beban praktik tetap seimbang.',
   },
-}
+  {
+    icon: BookOpen,
+    tone: 'mint',
+    title: 'Misi Belajar & Bukti Karya Mandiri',
+    desc: 'Lengkapi materi kelas dengan tutorial video dan bahan bacaan, lalu simpan bukti karya lewat Google Drive, portofolio, atau GitHub.',
+  },
+]
+
+const SUPPORT_FEATURES: Array<{
+  icon: typeof Trophy
+  tone: LiquidTone
+  title: string
+  desc: string
+}> = [
+  {
+    icon: Trophy,
+    tone: 'violet',
+    title: 'Info Lomba & Kompetisi',
+    desc: 'Kumpulan informasi kompetisi dari berbagai kanal yang disaring agar sesuai dengan semester dan bidang minatmu.',
+  },
+  {
+    icon: GraduationCap,
+    tone: 'blue',
+    title: 'Info Beasiswa Terfilter',
+    desc: 'Peluang beasiswa yang otomatis dikelompokkan sesuai semester aktif, kategori bantuan, dan sumber resminya.',
+  },
+  {
+    icon: Users,
+    tone: 'mint',
+    title: 'Cari Rekan Tim Lintas Jurusan',
+    desc: 'Temukan partner dengan peran berbeda (Teknis, Peneliti, Desain, Bisnis) untuk proyek atau kompetisi bersama.',
+  },
+  {
+    icon: Bot,
+    tone: 'prism',
+    title: 'Asisten AI Growdent Multi-Kampus',
+    desc: 'Diskusi strategi studi, karier, peluang, hingga membedah potongan pedoman akademik dari kampus mana pun.',
+  },
+]
 
 export function LandingPage() {
   const { activateDemoMode } = useProfile()
   const navigate = useNavigate()
 
-  const [previewTab, setPreviewTab] = useState<'DAG' | 'RAG'>('DAG')
-  const [previewDomain, setPreviewDomain] = useState<PreviewDomain>('TEKNIK')
-  const [passedPrereqA, setPassedPrereqA] = useState(true)
-  const [passedPrereqB, setPassedPrereqB] = useState(true)
-
-  const scenario = DAG_SCENARIOS[previewDomain]
-  const targetUnlocked = passedPrereqA && passedPrereqB
-
-  function handleSwitchDomain(nextDomain: PreviewDomain) {
-    setPreviewDomain(nextDomain)
-    setPassedPrereqA(true)
-    setPassedPrereqB(true)
-  }
-
-  function handleStartDemo() {
+  function handleTryDemo() {
     activateDemoMode()
     navigate('/app')
   }
 
   return (
-    <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
-      {/* Header: 4 elemen nyata, bebas tabrakan pada viewport 320px-1440px */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-ledger)] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+    <div className="relative min-h-dvh text-[var(--ink-primary)]">
+      <ScrollProgressBar />
+      <LiquidAmbientBackdrop />
+
+      {/* Floating Curved Water-Lens Header */}
+      <div className="sticky top-2.5 z-30 px-3 sm:px-6">
+        <header
+          data-liquid=""
+          className="liquid-glass mx-auto flex h-14 max-w-6xl items-center justify-between gap-2.5 rounded-full px-3.5 sm:h-16 sm:px-5"
+        >
           <Link
             to="/"
-            className="shrink-0 font-display text-base font-extrabold tracking-tight text-[var(--forest-700)] sm:text-lg"
+            className="shrink-0 font-display text-base font-extrabold tracking-tight sm:text-lg"
           >
-            GROWDENT
+            <span className="bg-gradient-to-r from-[var(--prism-violet-ink)] via-[var(--prism-blue-ink)] to-[var(--prism-mint-ink)] bg-clip-text text-transparent">
+              GROWDENT
+            </span>
           </Link>
 
-          <nav aria-label="Navigasi Utama" className="flex items-center gap-3 sm:gap-6">
-            <a
-              href="#arsitektur-modul"
-              className="hidden text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--forest-700)] md:inline"
-            >
-              Alur 6 Modul
-            </a>
+          <nav aria-label="Navigasi Utama" className="flex items-center gap-2 sm:gap-4">
             <Link
-              to="/metodologi"
-              className="inline-flex min-h-[44px] items-center whitespace-nowrap text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--forest-700)] sm:text-sm"
+              to="/panduan"
+              className="inline-flex min-h-[44px] items-center whitespace-nowrap px-2 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:text-[var(--prism-violet-ink)] sm:text-sm"
             >
-              <span className="sm:hidden">Metodologi</span>
-              <span className="hidden sm:inline">Metodologi & Data UNY</span>
+              <span className="sm:hidden">Panduan</span>
+              <span className="hidden sm:inline">Panduan Penggunaan</span>
             </Link>
+            <a
+              href="#fitur-utama"
+              className="hidden text-sm font-semibold text-[var(--ink-secondary)] transition-colors hover:text-[var(--prism-violet-ink)] md:inline"
+            >
+              Fitur Utama
+            </a>
+            <ThemeTogglePill />
             <Link
               to="/onboarding"
-              className="inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-lg bg-[var(--forest-700)] px-3 text-xs font-semibold text-white transition-colors hover:bg-[var(--forest-800)] sm:px-4 sm:text-sm"
+              data-liquid=""
+              className="liquid-glass-btn-primary min-h-[42px] shrink-0 whitespace-nowrap px-4 text-xs font-semibold sm:px-5 sm:text-sm"
             >
-              <span className="sm:hidden">Kalibrasi</span>
-              <span className="hidden sm:inline">Kalibrasi Profil</span>
+              Masuk
             </Link>
           </nav>
-        </div>
-      </header>
+        </header>
+      </div>
 
-      {/* Hero: 1 layar fokus penuh, 2 kolom asimetris (Copy kiri + Live UI Fragment kanan) */}
-      <section className="ledger-grid-bg border-b border-[var(--border-ledger)]">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 md:py-16 lg:grid-cols-12 lg:items-center lg:gap-12">
+      {/* Hero: Fokus utama pada peta jalan kuliah & pengembangan karier */}
+      <section className="border-b border-[var(--border-ledger)]">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:py-16 lg:grid-cols-12 lg:items-center lg:gap-12">
           <div className="lg:col-span-6">
-            <p className="font-mono-data text-xs font-medium text-[var(--forest-700)]">
-              NAVIGATOR AKADEMIK LINTAS FAKULTAS · PILOT UNY
-            </p>
+            <span className="liquid-badge-blue inline-flex items-center gap-2 rounded-full px-3.5 py-1 font-mono-data text-[11px] font-semibold">
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-[var(--prism-mint)] shadow-[0_0_8px_var(--prism-mint-glow)]"
+                aria-hidden="true"
+              />
+              Ruang Kerja Mahasiswa Multi-Kampus Indonesia
+            </span>
+
             <h1
-              className="mt-3 font-display font-extrabold leading-[1.12] text-[var(--ink-primary)]"
-              style={{ fontSize: 'clamp(1.85rem, 4vw, 3.15rem)' }}
+              className="mt-4 font-display font-extrabold leading-[1.1] text-[var(--ink-primary)]"
+              style={{ fontSize: 'clamp(2rem, 4.1vw, 3.35rem)' }}
             >
-              Petakan KRS, tutup celah kompetensi prodi, dan temukan tim lintas jurusan dari satu
-              ruang kerja akademik.
+              Rancang peta jalan kuliah dan{' '}
+              <span className="font-editorial font-normal italic text-[var(--prism-violet-ink)]">
+                pengembangan karier
+              </span>{' '}
+              dari semester awal sampai lulus.
             </h1>
-            <p className="mt-5 max-w-[60ch] text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
-              Growdent memadukan pedoman akademik resmi UNY, matriks penyelarasan bekal sekolah
-              untuk semua rumpun ilmu, dan asisten aturan bersitasi halaman langsung.
+
+            <p className="mt-5 max-w-[58ch] text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
+              Growdent membantu mahasiswa dari berbagai perguruan tinggi menyusun rencana studi,
+              menutup celah keterampilan di luar kelas, dan membangun portofolio terarah sesuai
+              jurusan serta tujuan karier masing-masing.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
                 to="/onboarding"
-                className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[var(--forest-700)] px-6 text-sm font-semibold text-white transition-colors hover:bg-[var(--forest-800)]"
+                data-liquid=""
+                className="liquid-glass-btn-primary group min-h-[50px] pl-6 pr-2 text-sm font-semibold"
               >
-                Kalibrasi Profil Mahasiswa
+                <span>Masuk & Mulai Pemetaan</span>
+                <LiquidIcon icon={ArrowRight} size="sm" tone="prism" />
               </Link>
-              <button
-                type="button"
-                onClick={handleStartDemo}
-                className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-[var(--border-strong)] bg-white px-6 text-sm font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+              <Link
+                to="/panduan"
+                data-liquid=""
+                className="liquid-glass-btn min-h-[50px] px-6 text-sm font-semibold"
               >
-                Coba Demo Data Mekatronika UNY
-              </button>
+                Panduan & Contoh Alur
+              </Link>
             </div>
 
-            <p className="mt-5 text-xs text-[var(--ink-muted)]">
-              Rekomendasi Perencanaan Awal: Wajib dikonsultasikan dan disetujui oleh Dosen Pembimbing
-              Akademik (DPA).
-            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--ink-secondary)]">
+              <button
+                type="button"
+                onClick={handleTryDemo}
+                className="min-h-[40px] font-semibold text-[var(--prism-violet-ink)] underline transition-colors hover:text-[var(--prism-blue-ink)]"
+              >
+                Coba langsung dengan akun contoh
+              </button>
+              <span className="text-[var(--ink-muted)]">
+                Rencana KRS tetap dikonsultasikan bersama Dosen Pembimbing Akademik (DPA).
+              </span>
+            </div>
           </div>
 
-          {/* Fragmen UI Produk Hidup (Interaktif langsung di Hero) */}
+          {/* Kanan: Alur peta perjalanan kuliah & karier per fase semester */}
           <div className="lg:col-span-6">
-            <div className="ledger-panel overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-ledger)] bg-[var(--bg-subtle)] px-4 py-2.5">
-                <span className="font-mono-data text-[11px] font-semibold text-[var(--ink-primary)] sm:text-xs">
-                  PRATINJAU INTERAKTIF MESIN GROWDENT
-                </span>
-                <div className="flex gap-1" role="tablist" aria-label="Pilih mode pratinjau">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={previewTab === 'DAG'}
-                    onClick={() => setPreviewTab('DAG')}
-                    className={`min-h-[36px] rounded px-2.5 py-1 font-mono-data text-xs font-medium transition-colors ${
-                      previewTab === 'DAG'
-                        ? 'bg-[var(--forest-700)] text-white'
-                        : 'text-[var(--ink-secondary)] hover:bg-white'
-                    }`}
-                  >
-                    DAG KRS
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={previewTab === 'RAG'}
-                    onClick={() => setPreviewTab('RAG')}
-                    className={`min-h-[36px] rounded px-2.5 py-1 font-mono-data text-xs font-medium transition-colors ${
-                      previewTab === 'RAG'
-                        ? 'bg-[var(--forest-700)] text-white'
-                        : 'text-[var(--ink-secondary)] hover:bg-white'
-                    }`}
-                  >
-                    RAG Sitasi UNY
-                  </button>
-                </div>
+            <div className="content-surface p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border-ledger)] pb-3.5">
+                <p className="font-display text-sm font-bold text-[var(--ink-primary)]">
+                  Arah Perjalanan Kuliah & Karier
+                </p>
+                <LiquidNumber size="sm" tone="mint" className="px-2.5 text-[10px]">
+                  4 Fase
+                </LiquidNumber>
               </div>
 
-              {previewTab === 'DAG' ? (
-                <div className="p-4 sm:p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-[var(--ink-secondary)]">{scenario.prompt}</p>
-                    <div
-                      className="inline-flex rounded-md border border-[var(--border-ledger)] bg-[var(--bg-canvas)] p-0.5"
-                      role="group"
-                      aria-label="Pilih contoh rumpun prodi"
-                    >
-                      {(['TEKNIK', 'EKONOMI'] as const).map((dom) => (
-                        <button
-                          key={dom}
-                          type="button"
-                          onClick={() => handleSwitchDomain(dom)}
-                          className={`min-h-[32px] rounded px-2.5 font-mono-data text-[11px] font-semibold transition-colors ${
-                            previewDomain === dom
-                              ? 'bg-white text-[var(--forest-700)] ring-1 ring-[var(--border-strong)]'
-                              : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                          }`}
-                        >
-                          {DAG_SCENARIOS[dom].tabLabel}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => setPassedPrereqA((v) => !v)}
-                      className={`flex min-h-[112px] flex-col items-start justify-between rounded-lg border p-3.5 text-left transition-colors ${
-                        passedPrereqA
-                          ? 'border-[var(--forest-border)] bg-[var(--forest-100)]'
-                          : 'border-[var(--border-strong)] bg-white'
-                      }`}
-                    >
-                      <div>
-                        <span className="font-mono-data text-xs text-[var(--forest-800)]">
-                          {scenario.prereqA.code} · {scenario.prereqA.sks} SKS (Keras)
-                        </span>
-                        <p className="mt-1 text-sm font-semibold text-[var(--ink-primary)]">
-                          {scenario.prereqA.name}
-                        </p>
-                      </div>
-                      <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[var(--forest-800)]">
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {passedPrereqA ? 'Status: Lulus (Klik ubah)' : 'Status: Belum Lulus'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setPassedPrereqB((v) => !v)}
-                      className={`flex min-h-[112px] flex-col items-start justify-between rounded-lg border p-3.5 text-left transition-colors ${
-                        passedPrereqB
-                          ? 'border-[var(--forest-border)] bg-[var(--forest-100)]'
-                          : 'border-[var(--border-strong)] bg-white'
-                      }`}
-                    >
-                      <div>
-                        <span className="font-mono-data text-xs text-[var(--forest-800)]">
-                          {scenario.prereqB.code} · {scenario.prereqB.sks} SKS (Keras)
-                        </span>
-                        <p className="mt-1 text-sm font-semibold text-[var(--ink-primary)]">
-                          {scenario.prereqB.name}
-                        </p>
-                      </div>
-                      <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[var(--forest-800)]">
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {passedPrereqB ? 'Status: Lulus (Klik ubah)' : 'Status: Belum Lulus'}
-                      </span>
-                    </button>
-                  </div>
-
-                  <div className="my-3 flex items-center justify-center font-mono-data text-xs text-[var(--ink-muted)]">
-                    ▼ Validasi Graf Prasyarat O(V + E)
-                  </div>
-
-                  <div
-                    className={`rounded-lg border p-4 ${
-                      targetUnlocked
-                        ? 'border-[var(--forest-700)] bg-white'
-                        : 'border-[var(--ochre-border)] bg-[var(--ochre-100)]'
-                    }`}
+              <ol className="mt-4 space-y-3">
+                {CAREER_JOURNEY_STAGES.map((stage, idx) => (
+                  <li
+                    key={stage.phase}
+                    data-liquid=""
+                    className="liquid-card-interactive group flex gap-3.5 overflow-hidden rounded-2xl border border-[var(--border-ledger)] bg-[var(--surface-content-solid)] p-3.5 transition-all duration-200 hover:border-[var(--prism-violet-border)]"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono-data text-xs font-semibold text-[var(--ochre-ink)]">
-                        {scenario.target.badge}
+                    <LiquidNumber tone={stage.tone} size="md">
+                      0{idx + 1}
+                    </LiquidNumber>
+                    <div className="min-w-0">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 font-mono-data text-[10px] font-semibold ${stage.badgeClass}`}
+                      >
+                        {stage.phase}
                       </span>
-                      <span className="inline-flex items-center gap-1 font-mono-data text-xs font-semibold">
-                        {targetUnlocked ? (
-                          <>
-                            <Unlock className="h-3.5 w-3.5 text-[var(--forest-700)]" aria-hidden="true" />
-                            <span className="text-[var(--forest-700)]">TERSEDIA</span>
-                          </>
-                        ) : (
-                          <>
-                            <Lock className="h-3.5 w-3.5 text-[var(--ochre-ink)]" aria-hidden="true" />
-                            <span className="text-[var(--ochre-ink)]">TERKUNCI</span>
-                          </>
-                        )}
-                      </span>
+                      <p className="mt-1 text-sm font-bold text-[var(--ink-primary)]">
+                        {stage.title}
+                      </p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                        {stage.detail}
+                      </p>
                     </div>
-                    <p className="mt-1.5 text-base font-bold text-[var(--ink-primary)]">
-                      {scenario.target.name} ({scenario.target.sks} SKS)
-                    </p>
-                    <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                      {targetUnlocked ? scenario.target.unlockedText : scenario.target.lockedText}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-4 sm:p-5">
-                  <div className="rounded-lg border border-[var(--border-ledger)] bg-[var(--bg-canvas)] p-3">
-                    <p className="font-mono-data text-xs text-[var(--ink-muted)]">
-                      CONTOH PERTANYAAN MAHASISWA
-                    </p>
-                    <p className="mt-1 text-sm font-medium text-[var(--ink-primary)]">
-                      Bagaimana ketentuan konversi SKS kegiatan lomba nasional atau pembelajaran luar
-                      kampus di UNY?
-                    </p>
-                  </div>
-
-                  <div className="mt-3 rounded-lg border border-[var(--forest-border)] bg-white p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
-                        ILUSTRASI ALUR HYBRID RAG (PGVECTOR + BM25)
-                      </span>
-                      <span className="font-mono-data rounded bg-[var(--forest-100)] px-2 py-0.5 text-xs font-semibold text-[var(--forest-800)]">
-                        Ambang Relevansi &ge; 0.70
-                      </span>
-                    </div>
-                    <p className="mt-2 text-sm text-[var(--ink-secondary)]">
-                      Di ruang kerja Modul 6, jawaban disusun langsung dari potongan PDF resmi portal
-                      akademik UNY lengkap dengan nomor halaman dan tautan berkas asli untuk verifikasi.
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border-ledger)] pt-3 font-mono-data text-xs">
-                      <span className="rounded border border-[var(--border-ledger)] bg-[var(--bg-subtle)] px-2 py-1 text-[var(--ink-primary)]">
-                        Sumber: dokumen PDF resmi akademik.uny.ac.id
-                      </span>
-                      <span className="rounded border border-[var(--ochre-border)] bg-[var(--ochre-100)] px-2 py-1 text-[var(--ochre-ink)]">
-                        Escalation Gate DPA aktif saat skor &lt; 0.70
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
+                  </li>
+                ))}
+              </ol>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Arsitektur 6 Modul: Kartu bertumpuk rapi di mobile (< md), Tabel Ledger di desktop (>= md) */}
-      <section id="arsitektur-modul" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-bold text-[var(--ink-primary)] sm:text-3xl">
-            Enam Modul Terhubung dalam Siklus Perkembangan Tertutup
-          </h2>
-          <p className="mt-2 text-[var(--ink-secondary)]">
-            Setiap progres KRS dan bukti karya mandiri memperbarui vektor kompetensi mahasiswa,
-            menyesuaikan peta belajar, dan membuka rekomendasi lomba serta rekan tim yang relevan.
-          </p>
+      {/* Fitur Utama (Roadmapping & Studi) + Fitur Pendukung */}
+      <section id="fitur-utama" className="mx-auto max-w-6xl space-y-12 px-4 py-14 sm:px-6">
+        <div>
+          <div className="max-w-2xl">
+            <span className="liquid-badge-violet inline-block rounded-full px-3 py-1 font-mono-data text-[11px] font-semibold">
+              Pilar Inti
+            </span>
+            <h2 className="mt-3 text-2xl font-bold text-[var(--ink-primary)] sm:text-3xl">
+              Fokus Utama: Peta Jalan Studi dan Karier
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
+              Dirancang agar kamu tahu langkah belajar yang perlu diambil semester ini, mata kuliah
+              mana yang mendukung tujuan kariermu, dan bukti karya apa yang perlu dikumpulkan.
+            </p>
+          </div>
+
+          <div className="mt-6 grid gap-5 md:grid-cols-3">
+            {CORE_PILLARS.map(({ icon, tone, title, desc }) => (
+              <article
+                key={title}
+                data-liquid=""
+                className="content-surface liquid-card-interactive group overflow-hidden p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--prism-violet-border)]"
+              >
+                <LiquidIcon icon={icon} tone={tone} size="lg" />
+                <h3 className="mt-4 text-base font-bold text-[var(--ink-primary)]">{title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-secondary)]">{desc}</p>
+              </article>
+            ))}
+          </div>
         </div>
 
-        {/* Tampilan Mobile: Reflow vertikal tanpa scroll horizontal */}
-        <div className="mt-6 space-y-3 md:hidden">
-          {MODULES_LEDGER.map((mod) => (
-            <article key={mod.code} className="ledger-panel p-4">
-              <div className="flex items-baseline gap-2.5">
-                <span className="font-mono-data text-xs font-bold text-[var(--forest-700)]">
-                  {mod.code}
-                </span>
-                <h3 className="text-sm font-bold text-[var(--ink-primary)]">{mod.title}</h3>
-              </div>
-              <dl className="mt-2.5 space-y-1.5 text-xs">
-                <div>
-                  <dt className="font-semibold text-[var(--ink-secondary)]">Input:</dt>
-                  <dd className="text-[var(--ink-secondary)]">{mod.input}</dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-[var(--ink-primary)]">Keluaran:</dt>
-                  <dd className="text-[var(--ink-primary)]">{mod.output}</dd>
-                </div>
-              </dl>
-            </article>
-          ))}
-        </div>
-
-        {/* Tampilan Tablet & Desktop: Tabel Ledger Terstruktur */}
-        <div className="mt-8 hidden overflow-hidden rounded-lg border border-[var(--border-ledger)] bg-white md:block">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-[var(--border-ledger)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--ink-secondary)]">
-                <th className="px-4 py-3 font-mono-data">KODE</th>
-                <th className="px-4 py-3">MODUL FITUR</th>
-                <th className="px-4 py-3">INPUT MAHASISWA</th>
-                <th className="px-4 py-3">KELUARAN SISTEM</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-ledger)]">
-              {MODULES_LEDGER.map((mod) => (
-                <tr key={mod.code} className="hover:bg-[var(--bg-canvas)]">
-                  <td className="px-4 py-3.5 align-top font-mono-data font-semibold text-[var(--forest-700)]">
-                    {mod.code}
-                  </td>
-                  <td className="px-4 py-3.5 align-top font-semibold text-[var(--ink-primary)]">
-                    {mod.title}
-                  </td>
-                  <td className="px-4 py-3.5 align-top text-[var(--ink-secondary)]">{mod.input}</td>
-                  <td className="px-4 py-3.5 align-top text-[var(--ink-primary)]">{mod.output}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Guardrail Tata Kelola */}
-        <div className="mt-8 flex flex-col gap-4 rounded-lg border border-[var(--ochre-border)] bg-[var(--ochre-100)] p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--ochre-ink)]" aria-hidden="true" />
+        {/* Fitur Pendukung */}
+        <div className="border-t border-[var(--border-ledger)] pt-10">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h3 className="text-sm font-bold text-[var(--ochre-ink)]">
-                Academic Governance Guardrail
-              </h3>
-              <p className="mt-1 text-sm text-[var(--ink-primary)]">
-                Growdent membantu persiapan KRS dan pencarian aturan sebelum sesi perwalian, tanpa
-                mengambil alih wewenang resmi Dosen Pembimbing Akademik (DPA) maupun Ketua Program
-                Studi.
+              <h2 className="text-xl font-bold text-[var(--ink-primary)] sm:text-2xl">
+                Fitur Pendukung di Dalam Ruang Kerja
+              </h2>
+              <p className="mt-1 text-sm text-[var(--ink-secondary)]">
+                Lengkapi perjalanan kuliahmu dengan info lomba, beasiswa, rekan tim, dan asisten AI
+                multi-kampus.
               </p>
             </div>
+            <Link
+              to="/panduan"
+              className="inline-flex min-h-[44px] items-center text-sm font-semibold text-[var(--prism-violet-ink)] underline transition-colors hover:text-[var(--prism-blue-ink)]"
+            >
+              Lihat panduan penggunaan
+            </Link>
+          </div>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {SUPPORT_FEATURES.map(({ icon, tone, title, desc }) => (
+              <article
+                key={title}
+                data-liquid=""
+                className="content-surface liquid-card-interactive group overflow-hidden p-4 transition-all duration-200 hover:border-[var(--prism-blue-border)]"
+              >
+                <div className="flex items-center gap-3">
+                  <LiquidIcon icon={icon} tone={tone} size="sm" />
+                  <h3 className="text-sm font-bold leading-snug text-[var(--ink-primary)]">
+                    {title}
+                  </h3>
+                </div>
+                <p className="mt-2.5 text-xs leading-relaxed text-[var(--ink-secondary)]">{desc}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+
+        {/* Ajakan Memulai (Curved Water-Lens CTA Panel) */}
+        <div
+          data-liquid=""
+          className="liquid-glass flex flex-col gap-4 rounded-[2rem] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7"
+        >
+          <div className="max-w-xl">
+            <h2 className="text-lg font-bold text-[var(--ink-primary)] sm:text-xl">
+              Mulai susun peta jalan kuliah dan kariermu hari ini
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[var(--ink-secondary)]">
+              Pilih kampus dan program studimu, lengkapi pemetaan awal 5 soal singkat, lalu langsung
+              gunakan rencana studi dan misi belajar yang relevan untukmu.
+            </p>
           </div>
           <Link
             to="/onboarding"
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-[var(--forest-700)] px-5 text-sm font-semibold text-white hover:bg-[var(--forest-800)]"
+            data-liquid=""
+            className="liquid-glass-btn-primary group min-h-[48px] shrink-0 pl-5 pr-2 text-sm font-semibold"
           >
-            Mulai Kalibrasi
+            <span>Masuk & Mulai</span>
+            <LiquidIcon icon={ArrowRight} size="sm" tone="mint" />
           </Link>
         </div>
       </section>
 
-      {/* Footer Ringkas Berisi Tujuan Nyata Saja */}
-      <footer className="border-t border-[var(--border-ledger)] bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-[var(--ink-secondary)] sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      {/* Footer Ringkas */}
+      <footer className="border-t border-[var(--border-ledger)] bg-[var(--surface-content)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-xs text-[var(--ink-secondary)] sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:text-sm">
           <p className="font-medium text-[var(--ink-primary)]">
-            Growdent · Purwarupa Semifinal STACK 2026 (GDGOC ITB)
+            Growdent · Pendamping Rencana Kuliah, Karier & Peluang Mahasiswa Indonesia
           </p>
           <div className="flex flex-wrap gap-5">
-            <Link to="/metodologi" className="hover:text-[var(--forest-700)] hover:underline">
-              Transparansi Algoritma
-            </Link>
-            <a
-              href="https://akademik.uny.ac.id/id/pembelajaran-dan-kurikulum"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-[var(--forest-700)] hover:underline"
+            <Link
+              to="/panduan"
+              className="font-medium transition-colors hover:text-[var(--prism-violet-ink)] hover:underline"
             >
-              Portal Akademik UNY
-            </a>
+              Panduan Penggunaan
+            </Link>
+            <Link
+              to="/metodologi"
+              className="font-medium transition-colors hover:text-[var(--prism-violet-ink)] hover:underline"
+            >
+              Metodologi Teknis
+            </Link>
+            <Link
+              to="/onboarding"
+              className="font-medium text-[var(--prism-violet-ink)] hover:underline"
+            >
+              Mulai Pemetaan
+            </Link>
           </div>
         </div>
       </footer>

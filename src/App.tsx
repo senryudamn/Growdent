@@ -4,6 +4,9 @@ import { ProfileProvider } from './lib/profileContext'
 import { WorkspaceLayout } from './components/layout/WorkspaceLayout'
 import { LandingPage } from './features/landing/LandingPage'
 
+const GuidePage = lazy(() =>
+  import('./features/guide/GuidePage').then((m) => ({ default: m.GuidePage })),
+)
 const OnboardingPage = lazy(() =>
   import('./features/onboarding/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
 )
@@ -21,6 +24,9 @@ const RoadmapPage = lazy(() =>
 )
 const CompetitionsPage = lazy(() =>
   import('./features/competitions/CompetitionsPage').then((m) => ({ default: m.CompetitionsPage })),
+)
+const ScholarshipsPage = lazy(() =>
+  import('./features/scholarships/ScholarshipsPage').then((m) => ({ default: m.ScholarshipsPage })),
 )
 const TeamBoardPage = lazy(() =>
   import('./features/teams/TeamBoardPage').then((m) => ({ default: m.TeamBoardPage })),
@@ -40,7 +46,7 @@ function ScrollToTop() {
 function RouteFallback() {
   return (
     <div className="flex min-h-[50dvh] items-center justify-center p-6">
-      <p className="font-mono-data text-xs text-[var(--forest-700)]">MEMUAT MODUL...</p>
+      <p className="font-mono-data text-xs text-[var(--forest-700)]">MEMUAT HALAMAN...</p>
     </div>
   )
 }
@@ -53,6 +59,7 @@ export default function App() {
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/panduan" element={<GuidePage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />
             <Route path="/metodologi" element={<MethodologyPage />} />
 
@@ -61,6 +68,7 @@ export default function App() {
               <Route path="krs" element={<KrsAdvisorPage />} />
               <Route path="roadmap" element={<RoadmapPage />} />
               <Route path="lomba" element={<CompetitionsPage />} />
+              <Route path="beasiswa" element={<ScholarshipsPage />} />
               <Route path="tim" element={<TeamBoardPage />} />
               <Route path="copilot" element={<CopilotPage />} />
             </Route>

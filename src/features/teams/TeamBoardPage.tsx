@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { CheckCircle2, Database, Plus, RefreshCw, ShieldCheck, UserPlus, Users, X } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import {
+  CheckCircle2,
+  Database,
+  GraduationCap,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Trophy,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react'
 import { useProfile } from '../../lib/profileContext'
 import { supabase } from '../../lib/supabase'
 import { getDefaultRoleForMajor, resolveMajorCluster } from '../../lib/algorithms/majorCluster'
@@ -10,6 +21,11 @@ import {
   type TeamRecruitmentItem,
   type WorkScheduleOption,
 } from '../../lib/algorithms/growth'
+import {
+  LiquidIcon,
+  LiquidNumber,
+  LiquidSkeleton,
+} from '../../components/ui/LiquidPrimitives'
 import { COMPETITIONS_CATALOG, INITIAL_TEAM_RECRUITMENTS } from '../growthData'
 import type { TeamRole } from '../../types/growdent'
 
@@ -18,10 +34,17 @@ const ALL_ROLES: TeamRole[] = ['HACKER', 'RESEARCHER', 'DESIGNER', 'HUSTLER']
 const VALID_ROLES = new Set<TeamRole>(ALL_ROLES)
 
 const ROLE_DISPLAY_LABELS: Record<TeamRole, string> = {
-  HACKER: 'HACKER · Eksekutor Teknis / Builder',
-  RESEARCHER: 'RESEARCHER · Peneliti & Analisis Data',
-  DESIGNER: 'DESIGNER · Kreator Visual & UI/UX',
-  HUSTLER: 'HUSTLER · Strategis Bisnis & Pitcher',
+  HACKER: 'Teknis / Builder (Coding, Alat & Purwarupa)',
+  RESEARCHER: 'Peneliti & Data (Riset, KTI & Analisis)',
+  DESIGNER: 'Desain & Visual (UI/UX, Video & Poster)',
+  HUSTLER: 'Bisnis & Pitching (Strategi, Keuangan & Presentasi)',
+}
+
+const ROLE_SHORT_LABELS: Record<TeamRole, string> = {
+  HACKER: 'Teknis / Builder',
+  RESEARCHER: 'Peneliti & Data',
+  DESIGNER: 'Desain & Visual',
+  HUSTLER: 'Bisnis & Pitching',
 }
 
 interface SupabaseTeamOpeningRow {
@@ -118,7 +141,6 @@ export function TeamBoardPage() {
   const [submittingTeam, setSubmittingTeam] = useState(false)
   const [joiningTeamId, setJoiningTeamId] = useState<string | null>(null)
 
-  // State form buka rekrutmen baru
   const [newTeamName, setNewTeamName] = useState('')
   const [newCompId, setNewCompId] = useState(COMPETITIONS_CATALOG[0].id)
   const [newOpenRoles, setNewOpenRoles] = useState<TeamRole[]>(() =>
@@ -128,12 +150,10 @@ export function TeamBoardPage() {
 
   const userVerifiedCount = countLocalVerifiedProofs()
 
-  // Sinkronkan peran default saat jurusan / target peran berubah
   useEffect(() => {
     setUserRole(defaultRole)
   }, [defaultRole])
 
-  // Pastikan peran yang dicari tidak tumpang tindih dengan peran pengguna
   useEffect(() => {
     setNewOpenRoles((prev) => {
       const filtered = prev.filter((r) => r !== userRole)
@@ -141,7 +161,6 @@ export function TeamBoardPage() {
     })
   }, [userRole])
 
-  // Muat daftar lowongan tim langsung dari Supabase
   useEffect(() => {
     if (!supabase) {
       setLoadingTeams(false)
@@ -165,7 +184,7 @@ export function TeamBoardPage() {
         if (!mounted) return
         if (error) {
           setDbError(
-            `Gagal menyinkronkan tabel team_openings Supabase (${error.message}). Menampilkan data cadangan lokal.`,
+            `Gagal menyinkronkan daftar tim terbaru (${error.message}). Menampilkan data cadangan lokal.`,
           )
           setSyncSource('LOKAL')
           return
@@ -182,7 +201,7 @@ export function TeamBoardPage() {
         setDbError(
           err instanceof Error
             ? `${err.message}. Menampilkan data cadangan lokal.`
-            : 'Koneksi Supabase terganggu. Menampilkan data cadangan lokal.',
+            : 'Koneksi database terganggu. Menampilkan data cadangan lokal.',
         )
         setSyncSource('LOKAL')
       } finally {
@@ -265,7 +284,7 @@ export function TeamBoardPage() {
           setSyncSource('SUPABASE')
         } else {
           setDbError(
-            `Tersimpan lokal, tetapi pembaruan Supabase tertunda (${appErr?.message || updErr?.message}).`,
+            `Tersimpan lokal, tetapi sinkronisasi database tertunda (${appErr?.message || updErr?.message}).`,
           )
         }
       }
@@ -288,9 +307,9 @@ export function TeamBoardPage() {
       })
 
       setNotice(
-        `Anda bergabung sebagai ${userRole} pada "${targetTeam.team_name}"${
-          persistedToDb ? ' (tercatat di Supabase team_applications & team_openings)' : ''
-        }. Sumbu C-collab pada Vektor St naik +12 poin.`,
+        `Kamu bergabung sebagai ${ROLE_SHORT_LABELS[userRole]} pada "${targetTeam.team_name}"${
+          persistedToDb ? ' (tersimpan otomatis dan langsung sinkron lintas perangkat)' : ''
+        }. Skor Kolaborasi di Ringkasan Saya naik +12 poin.`,
       )
     } finally {
       setJoiningTeamId(null)
@@ -359,7 +378,7 @@ export function TeamBoardPage() {
           setSyncSource('SUPABASE')
         } else {
           setDbError(
-            `Lowongan tampil lokal, tetapi gagal menulis ke Supabase (${insertErr.message}).`,
+            `Lowongan tampil lokal, tetapi gagal menyimpannya ke database (${insertErr.message}).`,
           )
         }
       }
@@ -370,7 +389,7 @@ export function TeamBoardPage() {
       setShowCreateForm(false)
       setNotice(
         `Lowongan tim "${created.team_name}" berhasil dipublikasikan${
-          persistedToDb ? ' ke Supabase Live DB (persisten lintas perangkat).' : ' pada sesi lokal.'
+          persistedToDb ? ' dan langsung muncul bagi mahasiswa lain.' : ' pada sesi lokal.'
         }`,
       )
     } finally {
@@ -380,57 +399,98 @@ export function TeamBoardPage() {
 
   return (
     <div className="min-w-0 max-w-full space-y-6">
-      {/* Header Modul 5 */}
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <p className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
-            MODUL 5 · COMPLEMENTARY VECTOR MATCHING (ANTI-SIMILARITY PERAN)
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-[var(--ink-primary)]">
-            Papan Rekrutmen Tim Lintas Jurusan
+      {/* Floating Control Layer: Sub-Navigasi Kapsul Lensa Air */}
+      <nav
+        aria-label="Navigasi Ruang Peluang"
+        data-liquid=""
+        className="liquid-glass inline-flex flex-wrap items-center gap-1.5 rounded-full p-1.5"
+      >
+        <Link
+          to="/app/lomba"
+          className="group inline-flex min-h-[42px] items-center gap-2 rounded-full pl-1.5 pr-4 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]/60 hover:text-[var(--ink-primary)]"
+        >
+          <LiquidIcon icon={Trophy} size="xs" tone="neutral" />
+          <span>Info Lomba</span>
+        </Link>
+        <Link
+          to="/app/beasiswa"
+          className="group inline-flex min-h-[42px] items-center gap-2 rounded-full pl-1.5 pr-4 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]/60 hover:text-[var(--ink-primary)]"
+        >
+          <LiquidIcon icon={GraduationCap} size="xs" tone="neutral" />
+          <span>Info Beasiswa</span>
+        </Link>
+        <Link
+          to="/app/tim"
+          aria-current="page"
+          className="liquid-active-droplet group inline-flex min-h-[42px] items-center gap-2 pl-1.5 pr-4 text-xs font-semibold text-[var(--ink-primary)]"
+        >
+          <LiquidIcon icon={Users} size="xs" tone="mint" />
+          <span>Cari Rekan Tim</span>
+        </Link>
+      </nav>
+
+      {/* Header Halaman */}
+      <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <span className="liquid-badge-mint inline-block rounded-full px-3 py-0.5 text-[11px] font-semibold">
+            Ruang Kolaborasi · Peran Saling Melengkapi
+          </span>
+          <h1 className="text-2xl font-bold text-[var(--ink-primary)] sm:text-3xl">
+            Cari Rekan Tim{' '}
+            <span className="font-editorial font-normal italic text-[var(--prism-violet-ink)]">
+              Lintas Jurusan
+            </span>
           </h1>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Mempertemukan mahasiswa lintas fakultas UNY dengan peran saling melengkapi untuk target
-            lomba dan jadwal kerja yang selaras.
+          <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
+            Gabung ke tim yang membutuhkan keahlianmu atau buka lowongan tim baru untuk ikut lomba
+            dan proyek bersama mahasiswa dari berbagai jurusan.
           </p>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] px-3 font-mono-data text-xs font-semibold text-[var(--forest-800)]">
-            <Database className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {loadingTeams
-              ? 'Menyinkronkan...'
-              : syncSource === 'SUPABASE'
-                ? `${teams.length} Live DB`
-                : `${teams.length} Lokal`}
+          <span className="liquid-badge-mint inline-flex min-h-[44px] items-center gap-2 rounded-full pl-2 pr-3.5 font-mono-data text-xs font-semibold">
+            <LiquidIcon icon={Database} size="xs" tone="mint" />
+            <span>
+              {loadingTeams
+                ? 'Menyinkronkan...'
+                : syncSource === 'SUPABASE'
+                  ? `${teams.length} Tim Aktif`
+                  : `${teams.length} Tim Lokal`}
+            </span>
           </span>
           <button
             type="button"
+            data-liquid=""
             onClick={() => setReloadTick((n) => n + 1)}
             disabled={loadingTeams}
-            aria-label="Muat ulang daftar tim dari Supabase"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-white px-3 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+            aria-label="Muat ulang daftar tim"
+            className="liquid-glass-btn min-h-[44px] px-3.5 text-xs font-semibold disabled:opacity-60"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 shrink-0 ${loadingTeams ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
-            Segarkan
+            <span>Segarkan</span>
           </button>
           <button
             type="button"
+            data-liquid=""
             onClick={() => setShowCreateForm((v) => !v)}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[var(--forest-700)] px-4 text-sm font-semibold text-white hover:bg-[var(--forest-800)]"
+            className={
+              showCreateForm
+                ? 'liquid-glass-btn group min-h-[44px] pl-2 pr-4 text-xs font-semibold text-[var(--danger-ink)]'
+                : 'liquid-glass-btn-primary group min-h-[44px] pl-2 pr-4 text-xs font-semibold sm:text-sm'
+            }
           >
             {showCreateForm ? (
               <>
-                <X className="h-4 w-4 shrink-0" aria-hidden="true" />
-                Tutup Formulir
+                <LiquidIcon icon={X} size="xs" tone="neutral" />
+                <span>Tutup Formulir</span>
               </>
             ) : (
               <>
-                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                Buka Rekrutmen Tim
+                <LiquidIcon icon={Plus} size="xs" tone="mint" />
+                <span>Buka Lowongan Tim</span>
               </>
             )}
           </button>
@@ -440,7 +500,7 @@ export function TeamBoardPage() {
       {dbError && (
         <div
           role="alert"
-          className="rounded-lg border border-[var(--ochre-border)] bg-[var(--ochre-100)] px-4 py-3 text-xs font-medium text-[var(--ochre-ink)]"
+          className="rounded-2xl border border-[var(--prism-blue-border)] bg-[var(--prism-blue-soft)] px-4 py-3 text-xs font-medium text-[var(--prism-blue-ink)] backdrop-blur-md"
         >
           {dbError}
         </div>
@@ -449,7 +509,7 @@ export function TeamBoardPage() {
       {notice && (
         <div
           role="status"
-          className="rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] px-4 py-3 text-sm font-medium text-[var(--forest-800)]"
+          className="rounded-2xl border border-[var(--prism-mint-border)] bg-[var(--prism-mint-soft)] px-4 py-3 text-sm font-medium text-[var(--prism-mint-ink)] backdrop-blur-md"
         >
           {notice}
         </div>
@@ -457,10 +517,16 @@ export function TeamBoardPage() {
 
       {/* Formulir Buka Rekrutmen Tim Baru */}
       {showCreateForm && (
-        <form onSubmit={handleCreateTeam} className="ledger-panel min-w-0 space-y-4 p-5">
-          <h2 className="text-base font-bold text-[var(--ink-primary)]">
-            Buka Slot Rekrutmen Tim Baru (Peran Anda: {userRole})
-          </h2>
+        <form onSubmit={handleCreateTeam} className="content-surface min-w-0 space-y-4 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[var(--ink-primary)]">
+              Buka Lowongan Tim Baru
+            </h2>
+            <span className="liquid-badge-violet rounded-full px-3 py-0.5 text-xs font-semibold">
+              Peranmu: {ROLE_SHORT_LABELS[userRole]}
+            </span>
+          </div>
+
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="min-w-0">
               <label
@@ -476,8 +542,8 @@ export function TeamBoardPage() {
                 minLength={3}
                 value={newTeamName}
                 onChange={(e) => setNewTeamName(e.target.value)}
-                placeholder="Contoh: Tim PKM-KC AgroSensor UNY"
-                className="mt-1 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm"
+                placeholder="Contoh: Tim PKM-KC AgroSensor"
+                className="mt-1.5 min-h-[46px] w-full max-w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface-content-solid)] px-4 text-sm"
               />
             </div>
             <div className="min-w-0">
@@ -485,13 +551,13 @@ export function TeamBoardPage() {
                 htmlFor="newCompSelect"
                 className="block text-xs font-semibold text-[var(--ink-primary)]"
               >
-                Target Kompetisi
+                Target Lomba
               </label>
               <select
                 id="newCompSelect"
                 value={newCompId}
                 onChange={(e) => setNewCompId(e.target.value)}
-                className="mt-1 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm"
+                className="mt-1.5 min-h-[46px] w-full max-w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface-content-solid)] px-3.5 text-sm"
               >
                 {COMPETITIONS_CATALOG.filter((c) => c.locked_majors.length === 0).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -504,7 +570,7 @@ export function TeamBoardPage() {
 
           <div>
             <p className="text-xs font-semibold text-[var(--ink-primary)]">
-              Slot Peran yang Dibutuhkan (Pilih yang berbeda dari peran Anda):
+              Peran Rekan yang Dibutuhkan (Pilih yang berbeda dari peranmu):
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               {ALL_ROLES.filter((r) => r !== userRole).map((role) => {
@@ -513,14 +579,16 @@ export function TeamBoardPage() {
                   <button
                     key={role}
                     type="button"
+                    data-liquid=""
+                    aria-pressed={active}
                     onClick={() => toggleOpenRole(role)}
-                    className={`min-h-[44px] rounded-lg border px-3.5 font-mono-data text-xs font-semibold ${
+                    className={
                       active
-                        ? 'border-[var(--forest-700)] bg-[var(--forest-700)] text-white'
-                        : 'border-[var(--border-strong)] bg-white text-[var(--ink-primary)]'
-                    }`}
+                        ? 'liquid-glass-btn-primary min-h-[42px] px-4 text-xs font-semibold'
+                        : 'liquid-glass-btn min-h-[42px] px-4 text-xs font-semibold'
+                    }
                   >
-                    {active ? `Dicari: ${role}` : role}
+                    {active ? `Dicari: ${ROLE_SHORT_LABELS[role]}` : ROLE_SHORT_LABELS[role]}
                   </button>
                 )
               })}
@@ -532,7 +600,7 @@ export function TeamBoardPage() {
               htmlFor="teamPitch"
               className="block text-xs font-semibold text-[var(--ink-primary)]"
             >
-              Ringkasan Ide & Ekspektasi Kolaborasi (min. 10 karakter)
+              Ringkasan Ide & Ekspektasi Kerja Sama (min. 10 karakter)
             </label>
             <textarea
               id="teamPitch"
@@ -541,35 +609,36 @@ export function TeamBoardPage() {
               minLength={10}
               value={newPitch}
               onChange={(e) => setNewPitch(e.target.value)}
-              placeholder="Jelaskan singkat solusi yang ingin dibangun dan kontribusi yang dibutuhkan."
-              className="mt-1 w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white p-3 text-sm"
+              placeholder="Ceritakan singkat gagasan proyek yang ingin dibuat dan bantuan peran apa yang dibutuhkan."
+              className="mt-1.5 w-full max-w-full rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-content-solid)] p-3.5 text-sm"
             />
           </div>
 
           <button
             type="submit"
+            data-liquid=""
             disabled={submittingTeam}
-            className="inline-flex min-h-[44px] items-center rounded-lg bg-[var(--forest-700)] px-5 text-sm font-semibold text-white hover:bg-[var(--forest-800)] disabled:opacity-60"
+            className="liquid-glass-btn-primary min-h-[46px] px-6 text-sm font-semibold disabled:opacity-60"
           >
-            {submittingTeam ? 'Menyimpan ke Supabase...' : 'Publikasikan Lowongan Tim'}
+            {submittingTeam ? 'Menyimpan Lowongan...' : 'Publikasikan Lowongan Tim'}
           </button>
         </form>
       )}
 
-      {/* Kontrol Kalibrasi Pencocokan Komplementer */}
-      <section className="ledger-panel grid min-w-0 grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-3">
+      {/* Kontrol Filter Pencocokan Tim */}
+      <section className="content-surface grid min-w-0 grid-cols-1 gap-4 p-4 sm:p-5 lg:grid-cols-3">
         <div className="min-w-0">
           <label
             htmlFor="boardRole"
             className="block text-xs font-semibold text-[var(--ink-primary)]"
           >
-            Peran Utama Anda
+            Peran Utamamu di Tim
           </label>
           <select
             id="boardRole"
             value={userRole}
             onChange={(e) => setUserRole(e.target.value as TeamRole)}
-            className="mt-1.5 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm"
+            className="mt-1.5 min-h-[44px] w-full max-w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface-content-solid)] px-3.5 text-sm"
           >
             {ALL_ROLES.map((role) => (
               <option key={role} value={role}>
@@ -584,13 +653,13 @@ export function TeamBoardPage() {
             htmlFor="boardSchedule"
             className="block text-xs font-semibold text-[var(--ink-primary)]"
           >
-            Ketersediaan Jadwal Kerja
+            Waktu Luang untuk Diskusi
           </label>
           <select
             id="boardSchedule"
             value={userSchedule}
             onChange={(e) => setUserSchedule(e.target.value as WorkScheduleOption)}
-            className="mt-1.5 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm"
+            className="mt-1.5 min-h-[44px] w-full max-w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface-content-solid)] px-3.5 text-sm"
           >
             <option value="Malam & Akhir Pekan">Malam & Akhir Pekan</option>
             <option value="Siang / Sela Kuliah">Siang / Sela Kuliah</option>
@@ -603,13 +672,13 @@ export function TeamBoardPage() {
             htmlFor="boardComp"
             className="block text-xs font-semibold text-[var(--ink-primary)]"
           >
-            Prioritas Target Lomba
+            Filter Target Lomba
           </label>
           <select
             id="boardComp"
             value={targetCompId}
             onChange={(e) => setTargetCompId(e.target.value)}
-            className="mt-1.5 min-h-[44px] w-full max-w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm"
+            className="mt-1.5 min-h-[44px] w-full max-w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface-content-solid)] px-3.5 text-sm"
           >
             <option value="">Semua Target Lomba</option>
             {COMPETITIONS_CATALOG.filter((c) => c.locked_majors.length === 0).map((c) => (
@@ -621,10 +690,24 @@ export function TeamBoardPage() {
         </div>
       </section>
 
-      {/* Daftar Tim Diurutkan Berdasarkan Complementary Vector Matching */}
+      {/* Daftar Tim Diurutkan Berdasarkan Kecocokan Peran & Jadwal */}
       {loadingTeams && rankedTeams.length === 0 ? (
-        <div className="ledger-panel p-8 text-center font-mono-data text-xs text-[var(--forest-700)]">
-          MEMUAT PAPAN REKRUTMEN TIM DARI SUPABASE...
+        <div className="space-y-4">
+          {[0, 1, 2].map((idx) => (
+            <div key={idx} className="content-surface space-y-3 p-5">
+              <div className="flex justify-between gap-2">
+                <LiquidSkeleton className="h-5 w-44 rounded-full" />
+                <LiquidSkeleton className="h-7 w-16 rounded-full" />
+              </div>
+              <LiquidSkeleton className="h-6 w-2/3" />
+              <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                <LiquidSkeleton className="h-20 w-full rounded-2xl" />
+                <LiquidSkeleton className="h-20 w-full rounded-2xl" />
+                <LiquidSkeleton className="h-20 w-full rounded-2xl" />
+                <LiquidSkeleton className="h-20 w-full rounded-2xl" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <div className="space-y-4">
@@ -637,119 +720,140 @@ export function TeamBoardPage() {
             return (
               <article
                 key={team.id}
-                className={`ledger-panel min-w-0 p-5 ${
-                  isRecommended ? 'border-[var(--forest-700)]' : ''
+                data-liquid=""
+                className={`content-surface liquid-card-interactive min-w-0 overflow-hidden p-5 transition-all duration-200 ${
+                  isRecommended ? '!border-[var(--prism-violet-border)]' : ''
                 }`}
               >
-                <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="relative z-[2] flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono-data rounded border border-[var(--ochre-border)] bg-[var(--ochre-100)] px-2 py-0.5 text-[11px] font-semibold text-[var(--ochre-ink)]">
+                      <span className="liquid-badge-blue rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
                         {team.competition_title}
                       </span>
+                      <LiquidNumber size="sm" tone="neutral" className="px-2 text-[10px]">
+                        {team.filled_roles.length}/4 Anggota
+                      </LiquidNumber>
                       <span className="font-mono-data text-xs text-[var(--ink-muted)]">
-                        Slot Terisi {team.filled_roles.length}/4 · {team.work_schedule}
+                        {team.work_schedule}
                       </span>
                     </div>
                     <h2 className="mt-2 break-words text-lg font-bold text-[var(--ink-primary)]">
                       {team.team_name}
                     </h2>
-                    <p className="mt-1 break-words text-sm text-[var(--ink-secondary)]">
+                    <p className="mt-1 break-words text-sm leading-relaxed text-[var(--ink-secondary)]">
                       {team.pitch_summary}
                     </p>
                   </div>
 
-                  <div className="shrink-0 text-left sm:text-right">
-                    <p className="font-mono-data text-xs text-[var(--ink-muted)]">
-                      SKOR KOMPLEMENTER
-                    </p>
-                    <p
-                      className={`font-mono-data text-2xl font-bold ${
-                        isRecommended ? 'text-[var(--forest-700)]' : 'text-[var(--ink-secondary)]'
-                      }`}
-                    >
-                      {compatibilityScore}%
-                    </p>
+                  <div className="w-full shrink-0 sm:w-36 sm:text-right">
+                    <p className="text-xs font-medium text-[var(--ink-muted)]">Kecocokan Tim</p>
+                    <div className="mt-1 sm:flex sm:justify-end">
+                      <LiquidNumber
+                        size="lg"
+                        tone={isRecommended ? 'violet' : 'neutral'}
+                        className="px-3"
+                      >
+                        {compatibilityScore}%
+                      </LiquidNumber>
+                    </div>
+                    <div className="liquid-progress-track mt-2 !h-1.5">
+                      <div
+                        className="liquid-progress-fill"
+                        style={{ width: `${Math.min(100, Math.max(8, compatibilityScore))}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                {/* 4 Slot Peran Tim + Verified Portfolio Badge */}
-                <div className="mt-4 grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                {/* 4 Slot Peran Tim + Lencana Bukti Karya */}
+                <div className="relative z-[2] mt-4 grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                   {ALL_ROLES.map((role) => {
                     const member = team.filled_roles.find((m) => m.role === role)
                     const isOpen = team.open_roles.includes(role)
                     return (
                       <div
                         key={role}
-                        className={`min-w-0 rounded-lg border p-3 text-xs ${
+                        className={`min-w-0 rounded-2xl border p-3 text-xs backdrop-blur-md ${
                           member
-                            ? 'border-[var(--forest-border)] bg-[var(--forest-100)]/70'
+                            ? 'border-[var(--prism-mint-border)] bg-[var(--prism-mint-soft)]'
                             : isOpen
-                              ? 'border-dashed border-[var(--ochre-600)] bg-[var(--ochre-100)]/50'
-                              : 'border-[var(--border-ledger)] bg-[var(--bg-canvas)]'
+                              ? 'border-dashed border-[var(--prism-violet-border)] bg-[var(--prism-violet-soft)]'
+                              : 'border-[var(--border-ledger)] bg-[var(--bg-subtle)]'
                         }`}
                       >
-                        <p className="font-mono-data text-[11px] font-bold text-[var(--ink-primary)]">
-                          {role}
+                        <p className="text-[11px] font-bold text-[var(--ink-primary)]">
+                          {ROLE_SHORT_LABELS[role]}
                         </p>
                         {member ? (
                           <>
-                            <p className="mt-1 truncate font-semibold text-[var(--forest-800)]">
+                            <p className="mt-1 truncate font-semibold text-[var(--prism-mint-ink)]">
                               {member.name}
                             </p>
                             <p className="truncate text-[11px] text-[var(--ink-secondary)]">
                               {member.major}
                             </p>
-                            <p className="mt-1.5 inline-flex items-center gap-1 font-mono-data text-[10px] text-[var(--forest-700)]">
-                              <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              {member.verifiedProofCount} Proof-of-Growth
-                            </p>
+                            <div className="mt-2 inline-flex items-center gap-1.5 font-mono-data text-[10px] font-semibold text-[var(--prism-blue-ink)]">
+                              <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <LiquidNumber size="sm" tone="blue" className="px-1.5 text-[10px]">
+                                {member.verifiedProofCount}
+                              </LiquidNumber>
+                              <span>Bukti Karya</span>
+                            </div>
                           </>
                         ) : isOpen ? (
-                          <p className="mt-1 font-medium text-[var(--ochre-ink)]">
+                          <p className="mt-1.5 font-semibold text-[var(--prism-violet-ink)]">
                             Slot Terbuka (Dibutuhkan)
                           </p>
                         ) : (
-                          <p className="mt-1 text-[var(--ink-muted)]">Tidak dibuka</p>
+                          <p className="mt-1.5 text-[var(--ink-muted)]">Tidak dibuka</p>
                         )}
                       </div>
                     )
                   })}
                 </div>
 
-                {/* Compatibility Breakdown + Tombol Gabung */}
-                <div className="mt-4 flex flex-col gap-3 border-t border-[var(--border-ledger)] pt-4 lg:flex-row lg:items-center lg:justify-between">
-                  <ul className="space-y-1 text-xs text-[var(--ink-secondary)]">
+                {/* Alasan Kecocokan + Tombol Gabung */}
+                <div className="relative z-[2] mt-4 flex flex-col gap-3 border-t border-[var(--border-ledger)] pt-4 lg:flex-row lg:items-center lg:justify-between">
+                  <ul className="space-y-1.5 text-xs text-[var(--ink-secondary)]">
                     {reasons.map((reason) => (
-                      <li key={reason} className="flex items-start gap-1.5">
-                        <Users
-                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--forest-700)]"
-                          aria-hidden="true"
-                        />
-                        <span>{reason}</span>
+                      <li key={reason} className="flex items-start gap-2">
+                        <LiquidIcon icon={Users} size="xs" tone="blue" className="mt-0.5" />
+                        <span className="leading-relaxed">{reason}</span>
                       </li>
                     ))}
                   </ul>
 
                   <div className="shrink-0">
                     {alreadyMember ? (
-                      <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] px-4 text-xs font-semibold text-[var(--forest-800)]">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        Sudah Bergabung di Tim Ini
+                      <span className="liquid-badge-mint inline-flex min-h-[44px] items-center gap-2 rounded-full pl-2 pr-4 text-xs font-semibold">
+                        <LiquidIcon icon={CheckCircle2} size="xs" tone="mint" />
+                        <span>Sudah Bergabung di Tim Ini</span>
                       </span>
                     ) : (
                       <button
                         type="button"
+                        data-liquid=""
                         disabled={!canJoinRole || isJoining}
                         onClick={() => void handleJoinTeam(team.id)}
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--forest-700)] px-4 text-xs font-semibold text-white transition-colors hover:bg-[var(--forest-800)] disabled:bg-[var(--bg-subtle)] disabled:text-[var(--ink-muted)]"
+                        className={
+                          canJoinRole
+                            ? 'liquid-glass-btn-primary group min-h-[44px] pl-2 pr-5 text-xs font-semibold disabled:opacity-60'
+                            : 'inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-ledger)] bg-[var(--bg-subtle)] px-4 text-xs font-semibold text-[var(--ink-muted)]'
+                        }
                       >
-                        <UserPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        {isJoining
-                          ? 'Menyimpan ke Supabase...'
-                          : canJoinRole
-                            ? `Gabung sebagai ${userRole}`
-                            : `Slot ${userRole} Tidak Tersedia`}
+                        {canJoinRole ? (
+                          <LiquidIcon icon={UserPlus} size="xs" tone="mint" />
+                        ) : (
+                          <UserPlus className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
+                        )}
+                        <span>
+                          {isJoining
+                            ? 'Menyimpan...'
+                            : canJoinRole
+                              ? `Gabung (${ROLE_SHORT_LABELS[userRole]})`
+                              : `Slot ${ROLE_SHORT_LABELS[userRole]} Penuh / Ditutup`}
+                        </span>
                       </button>
                     )}
                   </div>

@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Filter,
   Globe,
+  GraduationCap,
   RefreshCw,
   ShieldAlert,
   Trophy,
@@ -27,6 +28,11 @@ import {
   type CompetitionItem,
   type MediaSourceItem,
 } from '../../lib/algorithms/growth'
+import {
+  LiquidIcon,
+  LiquidNumber,
+  LiquidSkeleton,
+} from '../../components/ui/LiquidPrimitives'
 import { COMPETITIONS_CATALOG } from '../growthData'
 import type { LearningStyle, TeamRole } from '../../types/growdent'
 
@@ -77,34 +83,40 @@ function normalizeTitleKey(title: string): string {
     .trim()
 }
 
+function isNotExpired(deadline: string | null | undefined): boolean {
+  if (!deadline) return true
+  const ms = new Date(deadline).getTime()
+  return Number.isNaN(ms) || ms >= Date.now()
+}
+
 function getTierMeta(tier: 1 | 2 | 3) {
   if (tier === 1) {
     return {
-      label: 'Klasemen 1 · Belmawa/Puspresnas (1.3x)',
-      badgeClass: 'border-[var(--ochre-border)] bg-[var(--ochre-100)] text-[var(--ochre-ink)]',
+      label: 'Prioritas Belmawa / Puspresnas',
+      badgeClass: 'liquid-badge-violet',
     }
   }
   if (tier === 2) {
     return {
-      label: 'Klasemen 2 · Internasional (1.2x)',
-      badgeClass: 'border-[var(--forest-border)] bg-[var(--forest-100)] text-[var(--forest-800)]',
+      label: 'Tingkat Internasional',
+      badgeClass: 'liquid-badge-blue',
     }
   }
   return {
-    label: 'Klasemen 3 · Nasional/Komunitas (1.0x)',
-    badgeClass: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]',
+    label: 'Nasional / Komunitas',
+    badgeClass: 'liquid-badge-mint',
   }
 }
 
-function getPlatformBadgeStyle(platform: string): string {
+function getPlatformPillTone(platform: string): string {
   const key = platform.toLowerCase()
   if (key.includes('resmi')) {
-    return 'border-[var(--forest-border)] bg-[var(--forest-100)] text-[var(--forest-800)] hover:bg-[var(--forest-700)] hover:text-white'
+    return 'text-[var(--prism-mint-ink)] hover:border-[var(--prism-mint-border)]'
   }
   if (key.includes('instagram') || key.includes('tiktok')) {
-    return 'border-[var(--ochre-border)] bg-[var(--ochre-100)] text-[var(--ochre-ink)] hover:border-[var(--ochre-600)]'
+    return 'text-[var(--prism-violet-ink)] hover:border-[var(--prism-violet-border)]'
   }
-  return 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:border-[var(--forest-700)]'
+  return 'text-[var(--prism-blue-ink)] hover:border-[var(--prism-blue-border)]'
 }
 
 function mapRowToCompetition(row: SupabaseCompetitionRow): CompetitionItem {
@@ -117,7 +129,8 @@ function mapRowToCompetition(row: SupabaseCompetitionRow): CompetitionItem {
     VALID_STYLES.has(s as LearningStyle),
   )
   const rawSources = Array.isArray(row.media_sources) ? row.media_sources : []
-  const fallbackUrl = row.guidebook_url?.trim() || rawSources[0]?.url || 'https://akademik.uny.ac.id'
+  const fallbackUrl =
+    row.guidebook_url?.trim() || rawSources[0]?.url || 'https://pusatprestasinasional.kemdikbud.go.id'
 
   return {
     id: String(row.id),
@@ -137,7 +150,7 @@ function mapRowToCompetition(row: SupabaseCompetitionRow): CompetitionItem {
     guidebook_summary: {
       tema:
         row.guidebook_summary?.tema ||
-        'Kompetisi mahasiswa tingkat nasional atau internasional terverifikasi sumber media.',
+        'Kompetisi mahasiswa tingkat nasional atau internasional dari sumber media terverifikasi.',
       luaran_wajib:
         row.guidebook_summary?.luaran_wajib || 'Lihat panduan resmi pada tautan sumber media.',
       komposisi_tim:
@@ -145,7 +158,7 @@ function mapRowToCompetition(row: SupabaseCompetitionRow): CompetitionItem {
       konversi_sks:
         row.guidebook_summary?.konversi_sks ||
         (tierNum === 1
-          ? 'Prioritas rekognisi prestasi kampus (Klasemen 1).'
+          ? 'Berpeluang mendapat rekognisi prestasi kampus.'
           : 'Mendukung portofolio prestasi dan SKPI.'),
     },
     guidebook_url: fallbackUrl,
@@ -217,7 +230,6 @@ export function CompetitionsPage() {
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
 
-  // Sinkronkan peran default tiap kali prodi, rumpun, atau target peran berubah di profil
   useEffect(() => {
     setSelectedRole(getDefaultRoleForMajor(studyProgram, cluster, profile?.target_output_role))
   }, [studyProgram, cluster, profile?.target_output_role])
@@ -245,19 +257,21 @@ export function CompetitionsPage() {
         if (!mounted) return
         if (error) {
           setFetchError(
-            `Gagal memuat katalog live Supabase (${error.message}). Menampilkan katalog referensi.`,
+            `Gagal memuat info lomba terbaru (${error.message}). Menampilkan daftar referensi.`,
           )
           setLiveItems([])
           return
         }
-        const mapped = ((data ?? []) as SupabaseCompetitionRow[]).map(mapRowToCompetition)
+        const mapped = ((data ?? []) as SupabaseCompetitionRow[])
+          .map(mapRowToCompetition)
+          .filter((item) => isNotExpired(item.registration_deadline))
         setLiveItems(mapped)
       } catch (err) {
         if (!mounted) return
         setFetchError(
           err instanceof Error
-            ? `${err.message}. Menampilkan katalog referensi.`
-            : 'Koneksi Supabase terganggu. Menampilkan katalog referensi.',
+            ? `${err.message}. Menampilkan daftar referensi.`
+            : 'Koneksi database terganggu. Menampilkan daftar referensi.',
         )
       } finally {
         if (mounted) setLoadingLive(false)
@@ -277,7 +291,9 @@ export function CompetitionsPage() {
   }, [activeKrsContext, clusterMeta.defaultTags])
 
   const combinedCatalog = useMemo(() => {
-    const curatedTagged: CompetitionItem[] = COMPETITIONS_CATALOG.map((c) => ({
+    const curatedTagged: CompetitionItem[] = COMPETITIONS_CATALOG.filter((c) =>
+      isNotExpired(c.registration_deadline),
+    ).map((c) => ({
       ...c,
       source_origin: 'curated',
     }))
@@ -331,39 +347,86 @@ export function CompetitionsPage() {
   const krsSyncedTagsCount = activeKrsContext?.tags.length ?? 0
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-mono-data text-xs font-semibold text-[var(--forest-700)]">
-            MODUL 4 · RADAR LOMBA LINTAS JURUSAN · {clusterMeta.label.toUpperCase()}
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-[var(--ink-primary)]">
-            Rekomendasi Kompetisi Berbasis M_score
+    <div className="min-w-0 max-w-full space-y-6">
+      {/* Floating Control Layer: Sub-Navigasi Kapsul Lensa Air */}
+      <nav
+        aria-label="Navigasi Ruang Peluang"
+        data-liquid=""
+        className="liquid-glass inline-flex flex-wrap items-center gap-1.5 rounded-full p-1.5"
+      >
+        <Link
+          to="/app/lomba"
+          aria-current="page"
+          className="liquid-active-droplet group inline-flex min-h-[42px] items-center gap-2 pl-1.5 pr-4 text-xs font-semibold text-[var(--ink-primary)]"
+        >
+          <LiquidIcon icon={Trophy} size="xs" tone="violet" />
+          <span>Info Lomba</span>
+        </Link>
+        <Link
+          to="/app/beasiswa"
+          className="group inline-flex min-h-[42px] items-center gap-2 rounded-full pl-1.5 pr-4 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]/60 hover:text-[var(--ink-primary)]"
+        >
+          <LiquidIcon icon={GraduationCap} size="xs" tone="neutral" />
+          <span>Info Beasiswa</span>
+        </Link>
+        <Link
+          to="/app/tim"
+          className="group inline-flex min-h-[42px] items-center gap-2 rounded-full pl-1.5 pr-4 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)]/60 hover:text-[var(--ink-primary)]"
+        >
+          <LiquidIcon icon={Users} size="xs" tone="neutral" />
+          <span>Cari Rekan Tim</span>
+        </Link>
+      </nav>
+
+      {/* Header */}
+      <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="liquid-badge-violet rounded-full px-3 py-0.5 text-[11px] font-semibold">
+              Ruang Peluang & Kolaborasi
+            </span>
+            <span className="liquid-badge-blue rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
+              {clusterMeta.shortLabel}
+            </span>
+          </div>
+          <h1 className="text-2xl font-bold text-[var(--ink-primary)] sm:text-3xl">
+            Info Lomba yang{' '}
+            <span className="font-editorial font-normal italic text-[var(--prism-violet-ink)]">
+              Cocok untuk Kamu
+            </span>
           </h1>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-            Dikalibrasi untuk <strong>{profile.study_program}</strong> (Target:{' '}
-            <strong>{formatOutputRoleLabel(profile.target_output_role)}</strong>) dengan agregasi
-            lomba lintas media tanpa duplikat dan Hard Constraint Filter.
+          <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
+            Disaring otomatis untuk{' '}
+            <strong className="font-semibold text-[var(--ink-primary)]">
+              {profile.study_program}
+            </strong>{' '}
+            (Target:{' '}
+            <strong className="font-semibold text-[var(--ink-primary)]">
+              {formatOutputRoleLabel(profile.target_output_role)}
+            </strong>
+            ) dari berbagai media tanpa duplikat, lengkap dengan pengecekan syarat semester dan
+            prodi.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--forest-border)] bg-[var(--forest-100)] px-3 font-mono-data text-xs font-semibold text-[var(--forest-800)]">
-            <Database className="h-3.5 w-3.5" aria-hidden="true" />
-            {loadingLive ? 'Menyinkronkan...' : `${liveItems.length} Live DB`}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <span className="liquid-badge-mint inline-flex min-h-[44px] items-center gap-2 rounded-full pl-2 pr-3.5 font-mono-data text-xs font-semibold">
+            <LiquidIcon icon={Database} size="xs" tone="mint" />
+            <span>{loadingLive ? 'Menyinkronkan...' : `${liveItems.length} Info Terbaru`}</span>
           </span>
           <button
             type="button"
+            data-liquid=""
             onClick={() => setReloadTick((n) => n + 1)}
             disabled={loadingLive}
-            aria-label="Muat ulang daftar lomba dari Supabase"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-white px-3 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-60"
+            aria-label="Muat ulang daftar lomba"
+            className="liquid-glass-btn min-h-[44px] px-4 text-xs font-semibold disabled:opacity-60"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 ${loadingLive ? 'animate-spin' : ''}`}
+              className={`h-3.5 w-3.5 shrink-0 ${loadingLive ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
-            Segarkan
+            <span>Segarkan</span>
           </button>
         </div>
       </div>
@@ -371,23 +434,26 @@ export function CompetitionsPage() {
       {fetchError && (
         <div
           role="alert"
-          className="rounded-lg border border-[var(--ochre-border)] bg-[var(--ochre-100)] px-4 py-3 text-xs font-medium text-[var(--ochre-ink)]"
+          className="rounded-2xl border border-[var(--prism-blue-border)] bg-[var(--prism-blue-soft)] px-4 py-3 text-xs font-medium text-[var(--prism-blue-ink)] backdrop-blur-md"
         >
           {fetchError}
         </div>
       )}
 
-      {/* Panel Filter Lintas Jurusan */}
-      <section className="ledger-panel grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-12 lg:items-end">
-        <div className="sm:col-span-2 lg:col-span-4">
-          <label htmlFor="roleSelect" className="block text-xs font-semibold text-[var(--ink-primary)]">
-            Peran Anda di Tim Lomba
+      {/* Panel Filter */}
+      <section className="content-surface grid min-w-0 grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-12 lg:items-end">
+        <div className="min-w-0 sm:col-span-2 lg:col-span-4">
+          <label
+            htmlFor="roleSelect"
+            className="block text-xs font-semibold text-[var(--ink-primary)]"
+          >
+            Peran yang Ingin Kamu Ambil di Tim
           </label>
           <select
             id="roleSelect"
             value={selectedRole}
             onChange={(e) => setSelectedRole(e.target.value as TeamRole)}
-            className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
+            className="mt-1.5 min-h-[44px] w-full max-w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface-content-solid)] px-3.5 text-sm text-[var(--ink-primary)]"
           >
             {(Object.keys(ROLE_LABELS) as TeamRole[]).map((role) => (
               <option key={role} value={role}>
@@ -397,15 +463,18 @@ export function CompetitionsPage() {
           </select>
         </div>
 
-        <div className="lg:col-span-3">
-          <label htmlFor="categorySelect" className="block text-xs font-semibold text-[var(--ink-primary)]">
-            Bidang Kompetisi
+        <div className="min-w-0 lg:col-span-3">
+          <label
+            htmlFor="categorySelect"
+            className="block text-xs font-semibold text-[var(--ink-primary)]"
+          >
+            Bidang Lomba
           </label>
           <select
             id="categorySelect"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value as 'ALL' | CompetitionCategory)}
-            className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
+            className="mt-1.5 min-h-[44px] w-full max-w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface-content-solid)] px-3.5 text-sm text-[var(--ink-primary)]"
           >
             <option value="ALL">Semua Bidang</option>
             {(Object.keys(CATEGORY_LABELS) as CompetitionCategory[]).map((cat) => (
@@ -416,9 +485,12 @@ export function CompetitionsPage() {
           </select>
         </div>
 
-        <div className="lg:col-span-2">
-          <label htmlFor="tierSelect" className="block text-xs font-semibold text-[var(--ink-primary)]">
-            Klasemen
+        <div className="min-w-0 lg:col-span-2">
+          <label
+            htmlFor="tierSelect"
+            className="block text-xs font-semibold text-[var(--ink-primary)]"
+          >
+            Tingkat Lomba
           </label>
           <select
             id="tierSelect"
@@ -426,82 +498,97 @@ export function CompetitionsPage() {
             onChange={(e) =>
               setTierFilter(e.target.value === 'ALL' ? 'ALL' : (Number(e.target.value) as 1 | 2 | 3))
             }
-            className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
+            className="mt-1.5 min-h-[44px] w-full max-w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface-content-solid)] px-3.5 text-sm text-[var(--ink-primary)]"
           >
             <option value="ALL">Semua</option>
-            <option value="1">Klasemen 1 (1.3x)</option>
-            <option value="2">Klasemen 2 (1.2x)</option>
-            <option value="3">Klasemen 3 (1.0x)</option>
+            <option value="1">Belmawa / Puspresnas</option>
+            <option value="2">Internasional</option>
+            <option value="3">Nasional / Komunitas</option>
           </select>
         </div>
 
-        <div className="lg:col-span-3">
-          <label htmlFor="originSelect" className="block text-xs font-semibold text-[var(--ink-primary)]">
-            Sumber Katalog
+        <div className="min-w-0 lg:col-span-3">
+          <label
+            htmlFor="originSelect"
+            className="block text-xs font-semibold text-[var(--ink-primary)]"
+          >
+            Sumber Info
           </label>
           <select
             id="originSelect"
             value={originFilter}
             onChange={(e) => setOriginFilter(e.target.value as 'ALL' | 'LIVE' | 'CURATED')}
-            className="mt-1.5 min-h-[44px] w-full rounded-lg border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--ink-primary)]"
+            className="mt-1.5 min-h-[44px] w-full max-w-full rounded-full border border-[var(--border-strong)] bg-[var(--surface-content-solid)] px-3.5 text-sm text-[var(--ink-primary)]"
           >
-            <option value="ALL">Semua (Live + Kurasi)</option>
-            <option value="LIVE">Otomatis Live DB</option>
-            <option value="CURATED">Kurasi Referensi</option>
+            <option value="ALL">Semua (Otomatis + Pilihan)</option>
+            <option value="LIVE">Update Otomatis Terbaru</option>
+            <option value="CURATED">Pilihan Referensi</option>
           </select>
         </div>
 
         <div className="flex flex-col gap-2 border-t border-[var(--border-ledger)] pt-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between lg:col-span-12">
-          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 text-xs font-medium text-[var(--ink-secondary)]">
             <input
               type="checkbox"
               checked={showFilteredOut}
               onChange={(e) => setShowFilteredOut(e.target.checked)}
-              className="h-4 w-4 accent-[var(--forest-700)]"
+              className="h-4 w-4 rounded"
             />
-            <span>
-              Tampilkan kompetisi yang gugur oleh Hard Constraint Filter (batas semester/prodi)
-            </span>
+            <span>Tampilkan juga lomba yang belum memenuhi syarat semester atau prodi</span>
           </label>
 
           <p className="font-mono-data text-[11px] text-[var(--ink-muted)]">
             {krsSyncedTagsCount > 0
-              ? `Sinkron KRS aktif (${krsSyncedTagsCount} tag matkul + rumpun ${clusterMeta.shortLabel})`
-              : `Tag bawaan rumpun ${clusterMeta.shortLabel} (${studentTags.length} tag)`}
+              ? `Diselaraskan dengan ${krsSyncedTagsCount} topik mata kuliah di Rencana KRS`
+              : `Diselaraskan dengan bidang ${clusterMeta.shortLabel}`}
           </p>
         </div>
       </section>
 
       {loadingLive && scoredCompetitions.length === 0 ? (
-        <div className="ledger-panel p-8 text-center font-mono-data text-xs text-[var(--forest-700)]">
-          MEMUAT KATALOG LOMBA MULTI-MEDIA DARI SUPABASE...
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className="content-surface space-y-3 p-5">
+              <div className="flex justify-between gap-2">
+                <LiquidSkeleton className="h-5 w-36 rounded-full" />
+                <LiquidSkeleton className="h-5 w-24 rounded-full" />
+              </div>
+              <LiquidSkeleton className="h-6 w-3/4" />
+              <LiquidSkeleton className="h-4 w-1/2" />
+              <LiquidSkeleton className="h-20 w-full rounded-2xl" />
+              <div className="flex gap-2 pt-2">
+                <LiquidSkeleton className="h-11 flex-1 rounded-full" />
+                <LiquidSkeleton className="h-11 w-32 rounded-full" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : scoredCompetitions.length === 0 ? (
-        <div className="ledger-panel p-8 text-center text-sm text-[var(--ink-secondary)]">
-          <Filter className="mx-auto h-6 w-6 text-[var(--ink-muted)]" aria-hidden="true" />
-          <p className="mt-2">Tidak ada kompetisi yang cocok dengan kombinasi filter saat ini.</p>
+        <div className="content-surface flex flex-col items-center p-8 text-center text-sm text-[var(--ink-secondary)]">
+          <LiquidIcon icon={Filter} size="lg" tone="blue" />
+          <p className="mt-3">Belum ada lomba yang cocok dengan kombinasi filter saat ini.</p>
           <button
             type="button"
+            data-liquid=""
             onClick={() => {
               setCategoryFilter('ALL')
               setTierFilter('ALL')
               setOriginFilter('ALL')
               setShowFilteredOut(true)
             }}
-            className="mt-4 inline-flex min-h-[44px] items-center rounded-lg border border-[var(--border-strong)] bg-white px-4 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+            className="liquid-glass-btn mt-4 px-5 text-xs font-semibold"
           >
             Reset Semua Filter
           </button>
         </div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
           {scoredCompetitions.map((item) => {
             const {
               competition: comp,
               category,
               eligible,
               rejectReasons,
-              mScore,
               matchPercentage,
               breakdown,
             } = item
@@ -522,55 +609,71 @@ export function CompetitionsPage() {
             return (
               <article
                 key={comp.id}
-                className={`ledger-panel flex flex-col justify-between p-5 ${
-                  !eligible ? 'border-[var(--danger-border)] bg-[var(--danger-bg)]/40 opacity-85' : ''
+                data-liquid=""
+                className={`content-surface liquid-card-interactive group flex min-w-0 flex-col justify-between overflow-hidden p-5 transition-all duration-200 ${
+                  !eligible
+                    ? '!border-[var(--danger-border)] opacity-85'
+                    : 'hover:border-[var(--prism-violet-border)]'
                 }`}
               >
-                <div>
+                <div className="relative z-[2] min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`font-mono-data rounded border px-2 py-0.5 text-[11px] font-semibold ${tierMeta.badgeClass}`}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tierMeta.badgeClass}`}
                       >
                         {tierMeta.label}
                       </span>
-                      <span className="font-mono-data rounded border border-[var(--border-ledger)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ink-secondary)]">
+                      <span className="rounded-full border border-[var(--border-ledger)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
                         {CATEGORY_LABELS[category]}
                       </span>
                       {comp.source_origin === 'supabase_live' && (
-                        <span className="font-mono-data rounded border border-[var(--forest-border)] bg-white px-2 py-0.5 text-[10px] font-semibold text-[var(--forest-700)]">
-                          AUTO-SYNC
+                        <span className="liquid-badge-mint rounded-full px-2 py-0.5 font-mono-data text-[10px] font-semibold">
+                          Live
                         </span>
                       )}
                     </div>
 
                     {eligible ? (
-                      <span className="font-mono-data text-xs font-bold text-[var(--forest-700)]">
-                        M_score {mScore.toFixed(3)} ({matchPercentage}%)
-                      </span>
+                      <LiquidNumber size="sm" tone="violet" className="px-2.5 text-[11px]">
+                        Cocok {matchPercentage}%
+                      </LiquidNumber>
                     ) : (
-                      <span className="font-mono-data rounded bg-[var(--danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--danger-ink)]">
-                        GUGUR HARD FILTER (0.000)
+                      <span className="rounded-full border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--danger-ink)]">
+                        Belum Memenuhi Syarat
                       </span>
                     )}
                   </div>
 
+                  {eligible && (
+                    <div className="liquid-progress-track mt-2.5 !h-1.5">
+                      <div
+                        className="liquid-progress-fill"
+                        style={{ width: `${Math.min(100, Math.max(8, matchPercentage))}%` }}
+                      />
+                    </div>
+                  )}
+
                   <div className="mt-3 flex items-start justify-between gap-3">
-                    <div>
-                      <h2 className="text-lg font-bold text-[var(--ink-primary)]">{comp.title}</h2>
-                      <p className="text-xs text-[var(--ink-secondary)]">
+                    <div className="min-w-0">
+                      <h2 className="break-words text-lg font-bold text-[var(--ink-primary)]">
+                        {comp.title}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
                         {comp.organizer} · Tenggat:{' '}
-                        <strong className="font-mono-data">{deadlineInfo.text}</strong>
+                        <strong className="font-mono-data text-[var(--ink-primary)]">
+                          {deadlineInfo.text}
+                        </strong>
                       </p>
                     </div>
-                    <Trophy className="h-5 w-5 shrink-0 text-[var(--ochre-600)]" aria-hidden="true" />
+                    <LiquidIcon icon={Trophy} size="md" tone={eligible ? 'violet' : 'neutral'} />
                   </div>
 
                   {!eligible && (
-                    <div className="mt-3 flex items-start gap-2 rounded-lg border border-[var(--danger-border)] bg-white p-3 text-xs text-[var(--danger-ink)]">
+                    <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-xs text-[var(--danger-ink)] backdrop-blur-md">
                       <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                      <div>
-                        <p className="font-semibold">Ditolak Hard Constraint Filter:</p>
+                      <div className="min-w-0">
+                        <p className="font-semibold">Belum memenuhi syarat peserta:</p>
                         <ul className="mt-0.5 list-disc pl-4">
                           {rejectReasons.map((r) => (
                             <li key={r}>{r}</li>
@@ -582,14 +685,18 @@ export function CompetitionsPage() {
 
                   <dl className="mt-4 space-y-1.5 border-t border-[var(--border-ledger)] pt-3 text-xs">
                     <div className="flex gap-2">
-                      <dt className="w-28 shrink-0 font-semibold text-[var(--ink-primary)]">Tema</dt>
-                      <dd className="text-[var(--ink-secondary)]">{comp.guidebook_summary.tema}</dd>
+                      <dt className="w-28 shrink-0 font-semibold text-[var(--ink-primary)]">
+                        Tema
+                      </dt>
+                      <dd className="min-w-0 text-[var(--ink-secondary)]">
+                        {comp.guidebook_summary.tema}
+                      </dd>
                     </div>
                     <div className="flex gap-2">
                       <dt className="w-28 shrink-0 font-semibold text-[var(--ink-primary)]">
                         Komposisi Tim
                       </dt>
-                      <dd className="text-[var(--ink-secondary)]">
+                      <dd className="min-w-0 text-[var(--ink-secondary)]">
                         {comp.guidebook_summary.komposisi_tim}
                       </dd>
                     </div>
@@ -597,47 +704,52 @@ export function CompetitionsPage() {
                       <dt className="w-28 shrink-0 font-semibold text-[var(--ink-primary)]">
                         Luaran Wajib
                       </dt>
-                      <dd className="text-[var(--ink-secondary)]">
+                      <dd className="min-w-0 text-[var(--ink-secondary)]">
                         {comp.guidebook_summary.luaran_wajib}
                       </dd>
                     </div>
                     <div className="flex gap-2">
                       <dt className="w-28 shrink-0 font-semibold text-[var(--ink-primary)]">
-                        Rekognisi
+                        Manfaat Studi
                       </dt>
-                      <dd className="text-[var(--ink-secondary)]">
+                      <dd className="min-w-0 text-[var(--ink-secondary)]">
                         {comp.guidebook_summary.konversi_sks}
                       </dd>
                     </div>
                   </dl>
 
-                  <div className="mt-3 flex flex-wrap gap-2 font-mono-data text-[11px] text-[var(--ink-muted)]">
-                    <span className="rounded border border-[var(--border-ledger)] bg-[var(--bg-canvas)] px-2 py-0.5">
-                      B_klasemen: {breakdown.bKlasemen}x
-                    </span>
-                    <span className="rounded border border-[var(--border-ledger)] bg-[var(--bg-canvas)] px-2 py-0.5">
-                      Sim_KRS_Role: {breakdown.simKrsRole}
-                    </span>
-                    <span className="rounded border border-[var(--border-ledger)] bg-[var(--bg-canvas)] px-2 py-0.5">
+                  {/* Ringkasan Kesesuaian */}
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-secondary)]">
+                    <LiquidNumber size="sm" tone="neutral" className="px-2.5 text-[10px]">
+                      Sem {comp.min_semester}-{comp.max_semester}
+                    </LiquidNumber>
+                    <span className="rounded-full border border-[var(--border-ledger)] bg-[var(--bg-subtle)] px-2.5 py-0.5">
                       {comp.requires_cross_major
-                        ? 'Bonus Linjur Aktif (1.0)'
-                        : 'Linjur Opsional (0.5)'}
+                        ? 'Dianjurkan Tim Lintas Jurusan'
+                        : 'Bisa Satu atau Lintas Jurusan'}
                     </span>
+                    {eligible && breakdown.simKrsRole >= 0.65 && (
+                      <span className="liquid-badge-mint rounded-full px-2.5 py-0.5 font-semibold">
+                        Selaras dengan Peran & Kuliahmu
+                      </span>
+                    )}
                   </div>
 
+                  {/* Sumber Multi-Media */}
                   <div className="mt-4 border-t border-[var(--border-ledger)] pt-3">
-                    <p className="flex items-center gap-1.5 font-mono-data text-[11px] font-semibold text-[var(--ink-secondary)]">
-                      <Globe className="h-3.5 w-3.5 text-[var(--forest-700)]" aria-hidden="true" />
-                      SUMBER & MEDIA TERDETEKSI ({mediaSources.length})
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
+                    <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--ink-secondary)]">
+                      <LiquidIcon icon={Globe} size="xs" tone="blue" />
+                      <span>Sumber Informasi ({mediaSources.length} media)</span>
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap gap-2">
                       {mediaSources.map((src, idx) => (
                         <a
                           key={`${comp.id}-src-${idx}`}
                           href={src.url}
                           target="_blank"
                           rel="noreferrer"
-                          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${getPlatformBadgeStyle(src.platform)}`}
+                          data-liquid=""
+                          className={`liquid-glass-pill inline-flex min-h-[40px] items-center gap-1.5 px-3.5 text-xs font-semibold ${getPlatformPillTone(src.platform)}`}
                         >
                           <span>{src.label || src.platform}</span>
                           <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -647,14 +759,15 @@ export function CompetitionsPage() {
                   </div>
                 </div>
 
-                <div className="mt-5 flex flex-wrap gap-2 border-t border-[var(--border-ledger)] pt-4">
+                <div className="relative z-[2] mt-5 flex flex-wrap gap-2 border-t border-[var(--border-ledger)] pt-4">
                   {eligible && (
                     <Link
                       to={`/app/tim?lomba=${encodeURIComponent(comp.id)}`}
-                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--forest-700)] px-3.5 text-xs font-semibold text-white hover:bg-[var(--forest-800)]"
+                      data-liquid=""
+                      className="liquid-glass-btn-primary group min-h-[44px] flex-1 pl-2 pr-4 text-xs font-semibold"
                     >
-                      <Users className="h-4 w-4" aria-hidden="true" />
-                      Cari Rekan Tim Linjur
+                      <LiquidIcon icon={Users} size="xs" tone="mint" />
+                      <span>Cari Rekan Tim untuk Lomba Ini</span>
                     </Link>
                   )}
                   {calUrl && (
@@ -662,10 +775,11 @@ export function CompetitionsPage() {
                       href={calUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-white px-3.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+                      data-liquid=""
+                      className="liquid-glass-btn group min-h-[44px] pl-2 pr-4 text-xs font-semibold"
                     >
-                      <Calendar className="h-4 w-4 text-[var(--forest-700)]" aria-hidden="true" />
-                      Sync Kalender
+                      <LiquidIcon icon={Calendar} size="xs" tone="violet" />
+                      <span>Simpan Tenggat</span>
                     </a>
                   )}
                 </div>
