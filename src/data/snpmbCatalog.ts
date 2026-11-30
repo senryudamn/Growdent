@@ -7,6 +7,30 @@ export interface SnpmbCatalogData {
 }
 
 /**
+ * Menggabungkan nama kampus yang sama tanpa peka huruf besar/kecil atau spasi ganda.
+ */
+export function deduplicateUniversityNames(rawUniversities: string[]): string[] {
+  const uniqueMap = new Map<string, string>()
+
+  for (const raw of rawUniversities) {
+    const cleaned = raw.replace(/\s+/g, ' ').trim()
+    if (!cleaned) continue
+
+    const key = cleaned
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+    if (!uniqueMap.has(key)) {
+      uniqueMap.set(key, cleaned)
+    }
+  }
+
+  return [...uniqueMap.values()].sort((a, b) => a.localeCompare(b, 'id'))
+}
+
+/**
  * Menggabungkan nama jurusan yang sama dari kampus berbeda menjadi tepat 1 entri unik
  * (tidak peka huruf besar/kecil, spasi ganda, maupun embel-embel PSDKU/Kampus cabang).
  */
@@ -230,24 +254,25 @@ export async function loadSnpmbCatalog(): Promise<SnpmbCatalogData> {
       majors?: string[]
     }
 
-    const universities =
-      Array.isArray(raw.universities) && raw.universities.length > 0
-        ? [...new Set(raw.universities.map((u) => u.trim()).filter(Boolean))].sort((a, b) =>
-            a.localeCompare(b, 'id'),
-          )
-        : FALLBACK_UNIVERSITIES
+    const rawUniversities = Array.isArray(raw.universities) ? raw.universities : []
+    const rawMajors = Array.isArray(raw.majors) ? raw.majors : []
 
-    const majors =
-      Array.isArray(raw.majors) && raw.majors.length > 0
-        ? deduplicateMajorNames(raw.majors)
-        : FALLBACK_UNIQUE_MAJORS
+    // Gabungkan data SNPMB dengan fallback agar daftar jurusan inti tidak pernah hilang
+    const universities = deduplicateUniversityNames([
+      ...FALLBACK_UNIVERSITIES,
+      ...rawUniversities,
+    ])
+    const majors = deduplicateMajorNames([
+      ...FALLBACK_UNIQUE_MAJORS,
+      ...rawMajors,
+    ])
 
     cachedCatalog = {
       source: raw.source || 'https://snpmb.id/snbp/daya-tampung-snbp',
       syncedAt: raw.syncedAt ?? null,
       universities,
       majors,
-      isLiveSnpmb: Array.isArray(raw.majors) && raw.majors.length > 0,
+      isLiveSnpmb: rawUniversities.length >= 50,
     }
     return cachedCatalog
   } catch {
